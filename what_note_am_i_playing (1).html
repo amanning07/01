@@ -1,0 +1,1808 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>What Note Am I Playing?</title>
+    <style>
+        /* Modern Classroom-Friendly Color Palette & Design Tokens */
+        :root {
+            --bg-app: #f8fafc;
+            --bg-card: #ffffff;
+            --bg-subtle: #f1f5f9;
+            --text-primary: #0f172a;
+            --text-secondary: #475569;
+            --text-muted: #94a3b8;
+            --border-color: #e2e8f0;
+            --accent-primary: #2563eb;
+            --accent-hover: #1d4ed8;
+            --accent-soft: #dbeafe;
+            --danger: #dc2626;
+            --danger-hover: #b91c1c;
+            --danger-soft: #fee2e2;
+            --success: #16a34a;
+            --success-soft: #dcfce7;
+            --solfege-accent: #7c3aed;
+            --solfege-soft: #ede9fe;
+            --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.08), 0 2px 4px -2px rgba(0, 0, 0, 0.05);
+            --shadow-lg: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.08);
+            --radius-lg: 16px;
+            --radius-md: 10px;
+            --radius-sm: 6px;
+        }
+
+        /* Dark Mode Support */
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --bg-app: #0f172a;
+                --bg-card: #1e293b;
+                --bg-subtle: #334155;
+                --text-primary: #f8fafc;
+                --text-secondary: #cbd5e1;
+                --text-muted: #64748b;
+                --border-color: #334155;
+                --accent-primary: #3b82f6;
+                --accent-hover: #60a5fa;
+                --accent-soft: rgba(59, 130, 246, 0.2);
+                --danger: #ef4444;
+                --danger-hover: #f87171;
+                --danger-soft: rgba(239, 68, 68, 0.2);
+                --success: #22c55e;
+                --success-soft: rgba(34, 197, 94, 0.2);
+                --solfege-accent: #a78bfa;
+                --solfege-soft: rgba(167, 139, 250, 0.18);
+            }
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-app);
+            color: var(--text-primary);
+            line-height: 1.4;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 12px;
+            overflow-x: hidden;
+        }
+
+        /* =====================================================================
+           EMBEDDED IFRAME LAUNCHER VIEW (Shown ONLY when embedded in iframe)
+           ===================================================================== */
+        #iframe-launcher-screen {
+            display: none;
+            width: 100%;
+            max-width: 540px;
+            background-color: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-lg);
+            padding: 36px 24px;
+            text-align: center;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 16px;
+        }
+
+        body.is-embedded #iframe-launcher-screen {
+            display: flex;
+        }
+
+        body.is-embedded #main-app {
+            display: none !important;
+        }
+
+        .launcher-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            background-color: var(--accent-primary);
+            color: #ffffff;
+            border: none;
+            border-radius: var(--radius-md);
+            padding: 18px 26px;
+            font-size: 1.08rem;
+            font-weight: 800;
+            line-height: 1.35;
+            cursor: pointer;
+            box-shadow: var(--shadow-md);
+            transition: background-color 0.15s ease, transform 0.1s ease, box-shadow 0.15s ease;
+            width: 100%;
+            max-width: 460px;
+        }
+
+        .launcher-btn:hover {
+            background-color: var(--accent-hover);
+            transform: translateY(-1px);
+            box-shadow: var(--shadow-lg);
+        }
+
+        .launcher-btn:active {
+            transform: translateY(0);
+        }
+
+        .popup-fallback-box {
+            display: none;
+            flex-direction: column;
+            gap: 8px;
+            background-color: var(--bg-subtle);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            padding: 12px 16px;
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            width: 100%;
+            max-width: 460px;
+        }
+
+        .popup-fallback-box.visible {
+            display: flex;
+        }
+
+        .popup-fallback-link {
+            color: var(--accent-primary);
+            font-weight: 800;
+            text-decoration: underline;
+            font-size: 0.95rem;
+        }
+
+        /* =====================================================================
+           MAIN INTERACTIVE APP (Shown when opened in top-level / new tab)
+           ===================================================================== */
+        .app-container {
+            width: 100%;
+            max-width: 780px;
+            background-color: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-md);
+            padding: 16px 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            margin: auto;
+        }
+
+        /* Header Section */
+        header {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 12px;
+        }
+
+        .title-group h1 {
+            font-size: 1.35rem;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .title-group p {
+            font-size: 0.82rem;
+            color: var(--text-secondary);
+            font-weight: 500;
+        }
+
+        /* Step 1: Brass Instrument Selection Grid */
+        .instrument-section {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .step-label {
+            font-size: 0.75rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: var(--text-secondary);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .step-badge {
+            background-color: var(--accent-soft);
+            color: var(--accent-primary);
+            padding: 1px 7px;
+            border-radius: 999px;
+            font-size: 0.7rem;
+        }
+
+        .instrument-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 8px;
+        }
+
+        @media (max-width: 620px) {
+            .instrument-grid {
+                grid-template-columns: repeat(3, 1fr);
+            }
+        }
+
+        @media (max-width: 400px) {
+            .instrument-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        .instrument-btn {
+            background-color: var(--bg-subtle);
+            border: 2px solid var(--border-color);
+            border-radius: var(--radius-md);
+            padding: 10px 8px;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 3px;
+            color: var(--text-primary);
+            transition: all 0.15s ease;
+            text-align: center;
+            min-height: 62px;
+        }
+
+        .instrument-btn:hover {
+            border-color: var(--accent-primary);
+            background-color: var(--bg-card);
+        }
+
+        .instrument-btn.selected {
+            border-color: var(--accent-primary);
+            background-color: var(--accent-soft);
+            box-shadow: var(--shadow-sm);
+        }
+
+        .instrument-name {
+            font-size: 0.92rem;
+            font-weight: 800;
+            color: var(--text-primary);
+        }
+
+        .instrument-btn.selected .instrument-name {
+            color: var(--accent-primary);
+        }
+
+        .instrument-key {
+            font-size: 0.72rem;
+            font-weight: 600;
+            color: var(--text-secondary);
+        }
+
+        /* Baritone Clef Sub-Option Bar */
+        .baritone-clef-bar {
+            display: none;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 8px;
+            background-color: var(--bg-subtle);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            padding: 8px 12px;
+            font-size: 0.82rem;
+        }
+
+        .baritone-clef-bar.visible {
+            display: flex;
+        }
+
+        .baritone-clef-bar span {
+            font-weight: 700;
+            color: var(--text-secondary);
+        }
+
+        .clef-toggle {
+            display: inline-flex;
+            background-color: var(--bg-card);
+            padding: 3px;
+            border-radius: var(--radius-md);
+            border: 1px solid var(--border-color);
+        }
+
+        .clef-toggle button {
+            border: none;
+            background: transparent;
+            color: var(--text-secondary);
+            font-size: 0.78rem;
+            font-weight: 700;
+            padding: 5px 10px;
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .clef-toggle button.active {
+            background-color: var(--accent-primary);
+            color: #ffffff;
+        }
+
+        /* Step 2: Action Bar (Start Button) */
+        .action-bar {
+            display: none;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+            background-color: var(--bg-subtle);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            padding: 10px 14px;
+        }
+
+        .action-bar.visible {
+            display: flex;
+        }
+
+        .selected-summary {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .selected-summary strong {
+            font-size: 0.95rem;
+            color: var(--text-primary);
+        }
+
+        .selected-summary small {
+            font-size: 0.76rem;
+            color: var(--text-secondary);
+            font-weight: 600;
+        }
+
+        /* Primary Microphone Button */
+        .btn-mic {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            background-color: var(--accent-primary);
+            color: #ffffff;
+            border: none;
+            border-radius: var(--radius-md);
+            padding: 10px 22px;
+            font-size: 0.95rem;
+            font-weight: 800;
+            cursor: pointer;
+            transition: background-color 0.15s ease, transform 0.1s ease;
+            box-shadow: var(--shadow-sm);
+            min-height: 42px;
+        }
+
+        .btn-mic:hover {
+            background-color: var(--accent-hover);
+        }
+
+        .btn-mic:active {
+            transform: scale(0.98);
+        }
+
+        .btn-mic.listening {
+            background-color: var(--danger);
+        }
+
+        .btn-mic.listening:hover {
+            background-color: var(--danger-hover);
+        }
+
+        .pulse-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: #ffffff;
+            display: none;
+        }
+
+        .btn-mic.listening .pulse-dot {
+            display: inline-block;
+            animation: pulse 1.2s infinite ease-in-out;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(0.85); opacity: 0.6; }
+            50% { transform: scale(1.25); opacity: 1; }
+        }
+
+        /* Alert Banner for Permissions / Errors */
+        .alert-banner {
+            display: none;
+            align-items: flex-start;
+            gap: 10px;
+            background-color: var(--danger-soft);
+            border: 1px solid var(--danger);
+            color: var(--text-primary);
+            padding: 10px 14px;
+            border-radius: var(--radius-md);
+            font-size: 0.85rem;
+        }
+
+        .alert-banner.visible {
+            display: flex;
+        }
+
+        /* Primary Display Section: Written Note + Solfege Box */
+        .display-grid {
+            display: grid;
+            grid-template-columns: 1.2fr 1fr;
+            gap: 14px;
+            align-items: stretch;
+        }
+
+        @media (max-width: 560px) {
+            .display-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Written Note Readout Card */
+        .note-card {
+            background-color: var(--bg-subtle);
+            border: 2px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            position: relative;
+            transition: border-color 0.2s ease, background-color 0.2s ease;
+            min-height: 175px;
+        }
+
+        .note-card.active-note {
+            border-color: var(--accent-primary);
+            background-color: var(--accent-soft);
+        }
+
+        .note-label {
+            font-size: 0.72rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--text-secondary);
+            margin-bottom: 4px;
+        }
+
+        .note-value {
+            font-size: 4.1rem;
+            font-weight: 900;
+            line-height: 1.05;
+            letter-spacing: -0.03em;
+            color: var(--text-primary);
+            font-variant-numeric: tabular-nums;
+            min-height: 72px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .note-value.placeholder {
+            color: var(--text-muted);
+            font-size: 3.2rem;
+        }
+
+        .concert-ref {
+            margin-top: 6px;
+            font-size: 0.8rem;
+            font-weight: 700;
+            color: var(--text-secondary);
+            min-height: 18px;
+        }
+
+        .freq-readout {
+            margin-top: 6px;
+            font-size: 0.82rem;
+            font-weight: 600;
+            color: var(--text-secondary);
+            background-color: var(--bg-card);
+            padding: 3px 10px;
+            border-radius: 999px;
+            border: 1px solid var(--border-color);
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* Solfege Box */
+        .solfege-card {
+            background-color: var(--bg-subtle);
+            border: 2px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            transition: border-color 0.2s ease, background-color 0.2s ease;
+            min-height: 175px;
+        }
+
+        .solfege-card.has-solfege {
+            border-color: var(--solfege-accent);
+            background-color: var(--solfege-soft);
+        }
+
+        .solfege-title {
+            font-size: 0.72rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--text-secondary);
+            margin-bottom: 4px;
+        }
+
+        .solfege-card.has-solfege .solfege-title {
+            color: var(--solfege-accent);
+        }
+
+        .solfege-value {
+            font-size: 3.75rem;
+            font-weight: 900;
+            line-height: 1.05;
+            letter-spacing: 0.02em;
+            color: var(--text-primary);
+            min-height: 72px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .solfege-card.has-solfege .solfege-value {
+            color: var(--solfege-accent);
+        }
+
+        .solfege-value.placeholder {
+            color: var(--text-muted);
+            font-size: 3rem;
+        }
+
+        .solfege-sub {
+            margin-top: 6px;
+            font-size: 0.76rem;
+            font-weight: 600;
+            color: var(--text-secondary);
+            min-height: 18px;
+        }
+
+        /* Live Audio Waveform Container */
+        .waveform-box {
+            background-color: var(--bg-subtle);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            padding: 10px 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .waveform-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.75rem;
+            font-weight: 700;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+        }
+
+        .canvas-wrapper {
+            width: 100%;
+            height: 52px;
+            background-color: var(--bg-card);
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--border-color);
+            overflow: hidden;
+        }
+
+        #waveform-canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        /* Interactive 2-Octave Reference Keyboard */
+        .piano-section {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            padding-top: 4px;
+        }
+
+        .piano-header {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .piano-title {
+            font-size: 0.78rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: var(--text-secondary);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .octave-badge {
+            background-color: var(--bg-subtle);
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            text-transform: none;
+            letter-spacing: 0;
+        }
+
+        .piano-hint {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+
+        .piano-keyboard {
+            position: relative;
+            width: 100%;
+            height: 112px;
+            display: flex;
+            user-select: none;
+            background-color: var(--bg-subtle);
+            padding: 6px;
+            border-radius: var(--radius-md);
+            border: 1px solid var(--border-color);
+        }
+
+        .white-key {
+            flex: 1;
+            height: 100%;
+            background-color: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 0 0 6px 6px;
+            margin: 0 1px;
+            position: relative;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            align-items: center;
+            padding-bottom: 6px;
+            transition: background-color 0.08s ease, transform 0.05s ease;
+            z-index: 1;
+        }
+
+        .white-key:hover {
+            background-color: #f1f5f9;
+        }
+
+        .white-key:active,
+        .white-key.manual-active {
+            background-color: #e2e8f0;
+            transform: translateY(1px);
+        }
+
+        .white-key.detected {
+            background-color: #3b82f6;
+            border-color: #1d4ed8;
+        }
+
+        .white-key .key-label {
+            font-size: 0.68rem;
+            font-weight: 700;
+            color: #475569;
+            pointer-events: none;
+        }
+
+        .white-key.detected .key-label {
+            color: #ffffff;
+        }
+
+        .black-key {
+            position: absolute;
+            top: 6px;
+            width: 4.3%;
+            height: 60%;
+            background-color: #1e293b;
+            border: 1px solid #0f172a;
+            border-radius: 0 0 5px 5px;
+            z-index: 2;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            align-items: center;
+            padding-bottom: 5px;
+            transform: translateX(-50%);
+            transition: background-color 0.08s ease;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+        }
+
+        .black-key:hover {
+            background-color: #334155;
+        }
+
+        .black-key:active,
+        .black-key.manual-active {
+            background-color: #475569;
+        }
+
+        .black-key.detected {
+            background-color: #2563eb;
+            border-color: #60a5fa;
+        }
+
+        .black-key .key-label {
+            font-size: 0.56rem;
+            font-weight: 700;
+            color: #cbd5e1;
+            pointer-events: none;
+            line-height: 1.05;
+            text-align: center;
+        }
+
+        .black-key.detected .key-label {
+            color: #ffffff;
+        }
+
+        @media (max-width: 480px) {
+            .black-key .key-label {
+                display: none;
+            }
+            .note-value {
+                font-size: 3.3rem;
+            }
+            .solfege-value {
+                font-size: 3rem;
+            }
+        }
+    </style>
+    <script>
+        // Immediately detect if running inside an iframe (Google Sites / Schoology)
+        // before body paints so ONLY the launcher button is visible when embedded.
+        (function () {
+            var isEmbedded = false;
+            try {
+                isEmbedded = (window.self !== window.top);
+            } catch (e) {
+                // Cross-origin iframe throws SecurityError when accessing window.top
+                isEmbedded = true;
+            }
+            if (window.location.hash === '#standalone') {
+                isEmbedded = false;
+            }
+            window.__IS_EMBEDDED__ = isEmbedded;
+        })();
+    </script>
+</head>
+<body>
+    <script>
+        if (window.__IS_EMBEDDED__) {
+            document.body.classList.add('is-embedded');
+        }
+    </script>
+
+    <!-- =======================================================================
+         1. EMBEDDED IFRAME LAUNCHER VIEW (Only visible when inside Google Sites/Schoology)
+         ======================================================================= -->
+    <div id="iframe-launcher-screen" role="region" aria-label="Launch What Note Machine">
+        <button type="button" id="btn-open-new-tab" class="launcher-btn">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0;">
+                <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+                <polyline points="15 3 21 3 21 9"></polyline>
+                <line x1="10" y1="14" x2="21" y2="3"></line>
+            </svg>
+            <span>Click here to open the "What Note?" Machine in a new tab</span>
+        </button>
+
+        <div id="popup-fallback-box" class="popup-fallback-box" role="alert">
+            <span>Your browser blocked the automatic new tab. Click the link below to open it:</span>
+            <a id="popup-fallback-link" class="popup-fallback-link" href="#" target="_blank" rel="noopener noreferrer">
+                Open the "What Note?" Machine in a new tab &rarr;
+            </a>
+        </div>
+    </div>
+
+    <!-- =======================================================================
+         2. FULL INTERACTIVE APP (Visible in top-level / new browser tab)
+         ======================================================================= -->
+    <main id="main-app" class="app-container" role="application" aria-label="What Note Am I Playing Brass Pitch Detector">
+        <!-- Header -->
+        <header>
+            <div class="title-group">
+                <h1>
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="color: var(--accent-primary);">
+                        <path d="M9 18V5l12-2v13"></path>
+                        <circle cx="6" cy="18" r="3"></circle>
+                        <circle cx="18" cy="16" r="3"></circle>
+                    </svg>
+                    What Note Am I Playing?
+                </h1>
+                <p>Brass Band Written-Pitch &amp; Solfege Detector</p>
+            </div>
+        </header>
+
+        <!-- Step 1: Instrument Selection -->
+        <section class="instrument-section" aria-label="Select Your Instrument">
+            <div class="step-label">
+                <span class="step-badge">Step 1</span>
+                <span>Choose Your Instrument</span>
+            </div>
+            <div class="instrument-grid" role="group" aria-label="Brass Instruments">
+                <button type="button" class="instrument-btn" data-instrument="trumpet">
+                    <span class="instrument-name">Trumpet</span>
+                    <span class="instrument-key">B♭ Written</span>
+                </button>
+                <button type="button" class="instrument-btn" data-instrument="horn">
+                    <span class="instrument-name">Horn</span>
+                    <span class="instrument-key">F Written</span>
+                </button>
+                <button type="button" class="instrument-btn" data-instrument="trombone">
+                    <span class="instrument-name">Trombone</span>
+                    <span class="instrument-key">Concert C</span>
+                </button>
+                <button type="button" class="instrument-btn" data-instrument="baritone">
+                    <span class="instrument-name">Baritone</span>
+                    <span class="instrument-key" id="baritone-btn-sub">B.C. (Concert C)</span>
+                </button>
+                <button type="button" class="instrument-btn" data-instrument="tuba">
+                    <span class="instrument-name">Tuba</span>
+                    <span class="instrument-key">Concert C</span>
+                </button>
+            </div>
+
+            <!-- Baritone Clef Selector (Bass Clef Concert C vs Treble Clef Bb) -->
+            <div id="baritone-clef-bar" class="baritone-clef-bar">
+                <span>Baritone Clef:</span>
+                <div class="clef-toggle" role="group" aria-label="Baritone Clef Selection">
+                    <button type="button" id="btn-bari-bc" class="active" data-clef="bc">Bass Clef (Concert C)</button>
+                    <button type="button" id="btn-bari-tc" data-clef="tc">Treble Clef (B♭)</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Step 2: Start Button (Appears after selecting an instrument) -->
+        <section id="action-bar" class="action-bar" aria-label="Start Microphone">
+            <div class="selected-summary">
+                <strong id="selected-instrument-title">Step 2: Ready to Listen</strong>
+                <small id="selected-instrument-desc">Click Start and allow microphone access to see your written note.</small>
+            </div>
+            <button type="button" id="btn-toggle-mic" class="btn-mic" aria-pressed="false">
+                <span class="pulse-dot"></span>
+                <svg id="mic-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
+                    <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+                    <line x1="12" y1="19" x2="12" y2="23"></line>
+                    <line x1="8" y1="23" x2="16" y2="23"></line>
+                </svg>
+                <span id="mic-btn-text">Start</span>
+            </button>
+        </section>
+
+        <!-- Error / Permissions Banner -->
+        <div id="error-banner" class="alert-banner" role="alert">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--danger)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0; margin-top: 1px;">
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="12" y1="8" x2="12" y2="12"></line>
+                <line x1="12" y1="16" x2="12.01" y2="16"></line>
+            </svg>
+            <div id="error-message">
+                <strong>Microphone Access Needed:</strong> Please allow microphone permissions in your browser to detect notes.
+            </div>
+        </div>
+
+        <!-- Primary Pitch & Solfege Visualization -->
+        <section class="display-grid" aria-live="polite">
+            <!-- Left: Big Written Note Name & Concert Pitch Reference -->
+            <div id="note-card" class="note-card">
+                <span id="note-card-label" class="note-label">Written Note</span>
+                <div id="note-display" class="note-value placeholder">--</div>
+                <div id="concert-ref-display" class="concert-ref">Select an instrument above</div>
+                <div id="freq-display" class="freq-readout">0.0 Hz</div>
+            </div>
+
+            <!-- Right: Solfege Box (Concert Bb = DO, C = RE, D = MI, Eb = FA, F = SOL) -->
+            <div id="solfege-card" class="solfege-card">
+                <span class="solfege-title">SOLFEGE</span>
+                <div id="solfege-display" class="solfege-value placeholder">—</div>
+                <div id="solfege-sub" class="solfege-sub">Concert B♭ Scale</div>
+            </div>
+        </section>
+
+        <!-- Live Audio Waveform -->
+        <section class="waveform-box" aria-label="Live Audio Waveform">
+            <div class="waveform-header">
+                <span>Live Audio Waveform</span>
+                <span id="signal-status" style="color: var(--text-muted);">Mic Off</span>
+            </div>
+            <div class="canvas-wrapper">
+                <canvas id="waveform-canvas"></canvas>
+            </div>
+        </section>
+
+        <!-- Interactive 2-Octave Piano Keyboard -->
+        <section class="piano-section" aria-label="Interactive Reference Piano">
+            <div class="piano-header">
+                <div class="piano-title">
+                    <span>Written Pitch Keyboard</span>
+                    <span id="octave-range-badge" class="octave-badge">Octaves C3 – B4</span>
+                </div>
+                <span class="piano-hint">Click or tap any key to hear its sounding pitch</span>
+            </div>
+            <div id="piano-keyboard" class="piano-keyboard"></div>
+        </section>
+    </main>
+
+    <script>
+        /**
+         * "What Note Am I Playing?" - Brass Band Written-Pitch & Solfege Detector
+         * Includes Iframe-to-New-Tab Launcher for Google Sites and Schoology embeds,
+         * plus full NSDF real-time pitch detection, transposition, and Concert Bb Solfege.
+         */
+        (function () {
+            'use strict';
+
+            // =================================================================
+            // PART 1: IFRAME NEW-TAB LAUNCHER LOGIC
+            // =================================================================
+            const btnOpenNewTab = document.getElementById('btn-open-new-tab');
+            const popupFallbackBox = document.getElementById('popup-fallback-box');
+            const popupFallbackLink = document.getElementById('popup-fallback-link');
+
+            function buildStandaloneHtml() {
+                // Clone the entire current HTML document, remove the 'is-embedded' body class,
+                // and inject an inline script forcing standalone mode in the new tab.
+                const docClone = document.documentElement.cloneNode(true);
+                const clonedBody = docClone.querySelector('body');
+                if (clonedBody) {
+                    clonedBody.classList.remove('is-embedded');
+                }
+                const clonedLauncher = docClone.querySelector('#iframe-launcher-screen');
+                if (clonedLauncher) {
+                    clonedLauncher.remove();
+                }
+
+                // Ensure the standalone flag is explicitly set in the head of the cloned page
+                const head = docClone.querySelector('head');
+                if (head) {
+                    const flagScript = document.createElement('script');
+                    flagScript.textContent = 'window.__IS_EMBEDDED__ = false; if (window.location.hash !== "#standalone") { try { history.replaceState(null, "", "#standalone"); } catch(e) {} }';
+                    head.insertBefore(flagScript, head.firstChild);
+                }
+
+                return '<!DOCTYPE html>\n' + docClone.outerHTML;
+            }
+
+            function launchInNewTab() {
+                const standaloneHtml = buildStandaloneHtml();
+                let blobUrl = null;
+
+                try {
+                    const blob = new Blob([standaloneHtml], { type: 'text/html;charset=utf-8' });
+                    blobUrl = URL.createObjectURL(blob);
+                } catch (e) {
+                    blobUrl = null;
+                }
+
+                if (blobUrl) {
+                    // Prepare fallback link just in case popup blocker intercepts window.open
+                    if (popupFallbackLink) {
+                        popupFallbackLink.href = blobUrl;
+                    }
+
+                    const newWin = window.open(blobUrl, '_blank');
+                    if (!newWin || newWin.closed || typeof newWin.closed === 'undefined') {
+                        // Fallback: try document.write on a blank tab or show direct link
+                        const writeWin = window.open('', '_blank');
+                        if (writeWin) {
+                            writeWin.document.open();
+                            writeWin.document.write(standaloneHtml);
+                            writeWin.document.close();
+                        } else if (popupFallbackBox) {
+                            popupFallbackBox.classList.add('visible');
+                        }
+                    }
+                } else {
+                    const writeWin = window.open('', '_blank');
+                    if (writeWin) {
+                        writeWin.document.open();
+                        writeWin.document.write(standaloneHtml);
+                        writeWin.document.close();
+                    }
+                }
+            }
+
+            if (btnOpenNewTab) {
+                btnOpenNewTab.addEventListener('click', launchInNewTab);
+            }
+
+            // If we are inside an iframe, stop here—no need to initialize audio/UI until opened in new tab
+            if (window.__IS_EMBEDDED__) {
+                return;
+            }
+
+            // =================================================================
+            // PART 2: FULL INTERACTIVE BRASS PITCH & SOLFEGE ENGINE
+            // =================================================================
+
+            // --- Musical Constants ---
+            const A4_FREQ = 440.0;
+            const BRASS_NOTE_NAMES = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
+
+            // Concert Pitch Class -> Solfege Mapping (Concert Bb Major pentachord)
+            // Pitch classes: 0=C, 1=Db, 2=D, 3=Eb, 4=E, 5=F, 6=F#, 7=G, 8=Ab, 9=A, 10=Bb, 11=B
+            const CONCERT_SOLFEGE_MAP = {
+                10: 'DO',  // Concert B-flat
+                0:  'RE',  // Concert C
+                2:  'MI',  // Concert D
+                3:  'FA',  // Concert E-flat
+                5:  'SOL'  // Concert F
+            };
+
+            // Instrument Transposition Definitions (semitones added to sounding concert MIDI note to get WRITTEN MIDI note)
+            const INSTRUMENTS = {
+                trumpet: {
+                    name: 'Trumpet',
+                    shortKey: 'B♭ Trumpet',
+                    semitones: 2, // Written C4 = Concert Bb3
+                    defaultOctave: 3,
+                    ruleText: 'B♭ Transposing • Written pitch is 1 whole step higher than concert'
+                },
+                horn: {
+                    name: 'Horn',
+                    shortKey: 'F Horn',
+                    semitones: 7, // Written C4 = Concert F3
+                    defaultOctave: 3,
+                    ruleText: 'F Transposing • Written pitch is a perfect 5th higher than concert'
+                },
+                trombone: {
+                    name: 'Trombone',
+                    shortKey: 'Concert Pitch (C)',
+                    semitones: 0,
+                    defaultOctave: 2,
+                    ruleText: 'Concert Pitch (C) • Written pitch matches sounding pitch'
+                },
+                baritone: {
+                    name: 'Baritone',
+                    shortKey: 'Baritone B.C. (Concert C)',
+                    semitones: 0, // Bass Clef default (0); Treble Clef switches to +14
+                    defaultOctave: 2,
+                    ruleText: 'Bass Clef (Concert C) • Written pitch matches sounding pitch'
+                },
+                tuba: {
+                    name: 'Tuba',
+                    shortKey: 'Concert Pitch (C)',
+                    semitones: 0,
+                    defaultOctave: 1,
+                    ruleText: 'Concert Pitch (C) • Written pitch matches sounding pitch'
+                }
+            };
+
+            // --- Application State ---
+            let audioCtx = null;
+            let analyser = null;
+            let micStream = null;
+            let sourceNode = null;
+            let isListening = false;
+            let rafId = null;
+
+            let selectedInstrumentKey = null;
+            let baritoneClef = 'bc'; // 'bc' (Concert C, +0) | 'tc' (Treble Clef Bb, +14)
+            let basePianoOctave = 3;
+
+            // Smoothing & Stability buffers
+            let smoothedFreq = null;
+            let recentMidiBuffer = [];
+            const MIDI_HOLD_SIZE = 4;
+            let silenceFrames = 0;
+            const MAX_SILENCE_FRAMES = 14;
+
+            // --- DOM Elements ---
+            const instrumentButtons = document.querySelectorAll('.instrument-btn');
+            const baritoneClefBar = document.getElementById('baritone-clef-bar');
+            const baritoneBtnSub = document.getElementById('baritone-btn-sub');
+            const btnBariBC = document.getElementById('btn-bari-bc');
+            const btnBariTC = document.getElementById('btn-bari-tc');
+
+            const actionBar = document.getElementById('action-bar');
+            const selectedInstrumentTitle = document.getElementById('selected-instrument-title');
+            const selectedInstrumentDesc = document.getElementById('selected-instrument-desc');
+
+            const btnToggleMic = document.getElementById('btn-toggle-mic');
+            const micBtnText = document.getElementById('mic-btn-text');
+            const errorBanner = document.getElementById('error-banner');
+            const errorMessage = document.getElementById('error-message');
+
+            const noteCard = document.getElementById('note-card');
+            const noteCardLabel = document.getElementById('note-card-label');
+            const noteDisplay = document.getElementById('note-display');
+            const concertRefDisplay = document.getElementById('concert-ref-display');
+            const freqDisplay = document.getElementById('freq-display');
+
+            const solfegeCard = document.getElementById('solfege-card');
+            const solfegeDisplay = document.getElementById('solfege-display');
+            const solfegeSub = document.getElementById('solfege-sub');
+
+            const signalStatus = document.getElementById('signal-status');
+            const canvas = document.getElementById('waveform-canvas');
+            const canvasCtx = canvas.getContext('2d');
+
+            const pianoKeyboard = document.getElementById('piano-keyboard');
+            const octaveRangeBadge = document.getElementById('octave-range-badge');
+
+            // --- Initialization ---
+            function init() {
+                setupInstrumentSelection();
+                buildPianoKeyboard(basePianoOctave);
+                resizeCanvas();
+                drawIdleWaveform();
+
+                window.addEventListener('resize', () => {
+                    resizeCanvas();
+                    if (!isListening) drawIdleWaveform();
+                });
+
+                btnToggleMic.addEventListener('click', toggleMicrophone);
+            }
+
+            // --- Helper: Get Current Instrument Config ---
+            function getActiveInstrument() {
+                if (!selectedInstrumentKey) return null;
+                const base = INSTRUMENTS[selectedInstrumentKey];
+                if (selectedInstrumentKey === 'baritone') {
+                    if (baritoneClef === 'tc') {
+                        return {
+                            name: 'Baritone (Treble Clef)',
+                            shortKey: 'Baritone T.C. (B♭)',
+                            semitones: 14, // Written C4 = Concert Bb2
+                            defaultOctave: 3,
+                            ruleText: 'Treble Clef (B♭) • Written pitch is an octave + whole step higher than concert'
+                        };
+                    }
+                    return {
+                        name: 'Baritone (Bass Clef)',
+                        shortKey: 'Baritone B.C. (Concert C)',
+                        semitones: 0,
+                        defaultOctave: 2,
+                        ruleText: 'Bass Clef (Concert C) • Written pitch matches sounding pitch'
+                    };
+                }
+                return base;
+            }
+
+            // --- Step 1: Instrument Selection Setup ---
+            function setupInstrumentSelection() {
+                instrumentButtons.forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        instrumentButtons.forEach(b => b.classList.remove('selected'));
+                        btn.classList.add('selected');
+
+                        selectedInstrumentKey = btn.dataset.instrument;
+                        onInstrumentChanged();
+                    });
+                });
+
+                // Baritone Clef Toggle Handlers
+                [btnBariBC, btnBariTC].forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        btnBariBC.classList.remove('active');
+                        btnBariTC.classList.remove('active');
+                        btn.classList.add('active');
+
+                        baritoneClef = btn.dataset.clef;
+                        baritoneBtnSub.textContent = baritoneClef === 'tc' ? 'T.C. (B♭)' : 'B.C. (Concert C)';
+                        onInstrumentChanged();
+                    });
+                });
+            }
+
+            function onInstrumentChanged() {
+                const inst = getActiveInstrument();
+                if (!inst) return;
+
+                if (selectedInstrumentKey === 'baritone') {
+                    baritoneClefBar.classList.add('visible');
+                } else {
+                    baritoneClefBar.classList.remove('visible');
+                }
+
+                // Reveal Step 2 Start bar
+                actionBar.classList.add('visible');
+                selectedInstrumentTitle.textContent = `Selected: ${inst.name}`;
+                selectedInstrumentDesc.textContent = inst.ruleText;
+                noteCardLabel.textContent = `Written Note (${inst.shortKey})`;
+
+                // Adjust default piano octave to match instrument range
+                buildPianoKeyboard(inst.defaultOctave);
+
+                // If already listening, immediately refresh displayed note with new transposition
+                if (isListening && smoothedFreq !== null) {
+                    updatePitchUI(smoothedFreq);
+                } else {
+                    concertRefDisplay.textContent = isListening ? 'Play your instrument...' : 'Click Start to begin';
+                }
+            }
+
+            // --- Microphone Toggle & Web Audio Setup ---
+            async function toggleMicrophone() {
+                if (isListening) {
+                    stopMicrophone();
+                } else {
+                    await startMicrophone();
+                }
+            }
+
+            async function startMicrophone() {
+                hideError();
+
+                if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                    showError('Your browser does not support microphone audio input. Please use Chrome, Edge, Safari, or Firefox.');
+                    return;
+                }
+
+                try {
+                    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                    if (!audioCtx) {
+                        audioCtx = new AudioContextClass();
+                    }
+                    if (audioCtx.state === 'suspended') {
+                        await audioCtx.resume();
+                    }
+
+                    micStream = await navigator.mediaDevices.getUserMedia({
+                        audio: {
+                            echoCancellation: false,
+                            noiseSuppression: false,
+                            autoGainControl: false
+                        }
+                    });
+
+                    sourceNode = audioCtx.createMediaStreamSource(micStream);
+                    analyser = audioCtx.createAnalyser();
+                    // 4096 samples resolves low Tuba frequencies down to ~29 Hz accurately
+                    analyser.fftSize = 4096;
+                    analyser.smoothingTimeConstant = 0.0;
+                    sourceNode.connect(analyser);
+
+                    isListening = true;
+                    smoothedFreq = null;
+                    recentMidiBuffer = [];
+                    silenceFrames = 0;
+
+                    btnToggleMic.classList.add('listening');
+                    btnToggleMic.setAttribute('aria-pressed', 'true');
+                    micBtnText.textContent = 'Stop';
+                    signalStatus.textContent = 'Listening...';
+                    signalStatus.style.color = 'var(--success)';
+                    concertRefDisplay.textContent = 'Play your instrument...';
+
+                    processAudioLoop();
+                } catch (err) {
+                    handleMicError(err);
+                }
+            }
+
+            function stopMicrophone() {
+                isListening = false;
+                if (rafId) {
+                    cancelAnimationFrame(rafId);
+                    rafId = null;
+                }
+
+                if (micStream) {
+                    micStream.getTracks().forEach(track => track.stop());
+                    micStream = null;
+                }
+
+                if (sourceNode) {
+                    sourceNode.disconnect();
+                    sourceNode = null;
+                }
+
+                btnToggleMic.classList.remove('listening');
+                btnToggleMic.setAttribute('aria-pressed', 'false');
+                micBtnText.textContent = 'Start';
+                signalStatus.textContent = 'Mic Off';
+                signalStatus.style.color = 'var(--text-muted)';
+
+                resetDisplay();
+                drawIdleWaveform();
+            }
+
+            function showError(htmlMsg) {
+                errorMessage.innerHTML = htmlMsg;
+                errorBanner.classList.add('visible');
+            }
+
+            function handleMicError(err) {
+                let msg = '<strong>Microphone Error:</strong> Unable to access your microphone.';
+                if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
+                    msg = '<strong>Microphone Permission Denied:</strong> Please click the microphone/lock icon in your browser address bar, allow microphone access, and click "Start" again.';
+                } else if (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError') {
+                    msg = '<strong>No Microphone Found:</strong> Please connect a microphone or headset and click "Start".';
+                }
+                showError(msg);
+            }
+
+            function hideError() {
+                errorBanner.classList.remove('visible');
+            }
+
+            // --- Real-Time Audio Processing Loop ---
+            function processAudioLoop() {
+                if (!isListening || !analyser) return;
+
+                const bufferLength = analyser.fftSize;
+                const timeDomainBuffer = new Float32Array(bufferLength);
+                analyser.getFloatTimeDomainData(timeDomainBuffer);
+
+                drawLiveWaveform(timeDomainBuffer);
+
+                const detection = detectPitchNSDF(timeDomainBuffer, audioCtx.sampleRate);
+
+                if (detection && detection.frequency > 0) {
+                    silenceFrames = 0;
+
+                    if (smoothedFreq === null) {
+                        smoothedFreq = detection.frequency;
+                    } else {
+                        const ratio = detection.frequency / smoothedFreq;
+                        if (ratio > 1.04 || ratio < 0.96) {
+                            smoothedFreq = detection.frequency;
+                        } else {
+                            smoothedFreq = smoothedFreq * 0.65 + detection.frequency * 0.35;
+                        }
+                    }
+
+                    updatePitchUI(smoothedFreq);
+                    signalStatus.textContent = 'Note Detected';
+                    signalStatus.style.color = 'var(--success)';
+                } else {
+                    silenceFrames++;
+                    if (silenceFrames >= MAX_SILENCE_FRAMES) {
+                        smoothedFreq = null;
+                        recentMidiBuffer = [];
+                        resetDisplay();
+                        signalStatus.textContent = 'Listening...';
+                        signalStatus.style.color = 'var(--text-secondary)';
+                    }
+                }
+
+                rafId = requestAnimationFrame(processAudioLoop);
+            }
+
+            // --- Normalized Square Difference Function (NSDF / McLeod Pitch Method) ---
+            function detectPitchNSDF(buffer, sampleRate) {
+                const SIZE = buffer.length;
+
+                // 1. RMS energy gate to ignore silence / room background noise
+                let sumSquares = 0;
+                for (let i = 0; i < SIZE; i++) {
+                    sumSquares += buffer[i] * buffer[i];
+                }
+                const rms = Math.sqrt(sumSquares / SIZE);
+                if (rms < 0.010) {
+                    return null;
+                }
+
+                // 2. Brass frequency bounds (32 Hz ~ C1 low tuba to 1500 Hz ~ G6 high trumpet)
+                const minPeriod = Math.floor(sampleRate / 1500);
+                const maxPeriod = Math.min(Math.floor(sampleRate / 32), Math.floor(SIZE / 2));
+
+                // 3. Compute Normalized Square Difference Function (NSDF)
+                const nsdf = new Float32Array(maxPeriod + 1);
+                for (let tau = minPeriod; tau <= maxPeriod; tau++) {
+                    let acf = 0;
+                    let divisorM = 0;
+                    const limit = SIZE - tau;
+
+                    for (let i = 0; i < limit; i++) {
+                        const x1 = buffer[i];
+                        const x2 = buffer[i + tau];
+                        acf += x1 * x2;
+                        divisorM += x1 * x1 + x2 * x2;
+                    }
+
+                    nsdf[tau] = divisorM > 0 ? (2 * acf) / divisorM : 0;
+                }
+
+                // 4. Find key maxima (peaks after positive zero-crossings)
+                const keyMaxima = [];
+                let inPositiveRegion = false;
+                let currentMaxTau = 0;
+                let currentMaxVal = -1;
+
+                for (let tau = minPeriod; tau <= maxPeriod; tau++) {
+                    const val = nsdf[tau];
+                    if (val > 0) {
+                        if (!inPositiveRegion) {
+                            inPositiveRegion = true;
+                            currentMaxTau = tau;
+                            currentMaxVal = val;
+                        } else if (val > currentMaxVal) {
+                            currentMaxTau = tau;
+                            currentMaxVal = val;
+                        }
+                    } else if (inPositiveRegion) {
+                        keyMaxima.push({ tau: currentMaxTau, val: currentMaxVal });
+                        inPositiveRegion = false;
+                        currentMaxVal = -1;
+                    }
+                }
+
+                if (keyMaxima.length === 0) return null;
+
+                // 5. Select first peak above clarity threshold (0.82 * highest peak) to resist harmonic octave jumps
+                let highestVal = 0;
+                for (let i = 0; i < keyMaxima.length; i++) {
+                    if (keyMaxima[i].val > highestVal) {
+                        highestVal = keyMaxima[i].val;
+                    }
+                }
+
+                if (highestVal < 0.52) return null;
+
+                const clarityThreshold = 0.82 * highestVal;
+                let chosenPeak = keyMaxima[0];
+                for (let i = 0; i < keyMaxima.length; i++) {
+                    if (keyMaxima[i].val >= clarityThreshold) {
+                        chosenPeak = keyMaxima[i];
+                        break;
+                    }
+                }
+
+                // 6. Parabolic interpolation around chosen peak for sub-sample accuracy
+                const t = chosenPeak.tau;
+                let refinedPeriod = t;
+                if (t > minPeriod && t < maxPeriod) {
+                    const y1 = nsdf[t - 1];
+                    const y2 = nsdf[t];
+                    const y3 = nsdf[t + 1];
+                    const denom = 2 * (y1 - 2 * y2 + y3);
+                    if (denom !== 0) {
+                        const delta = (y1 - y3) / denom;
+                        if (Math.abs(delta) < 1) {
+                            refinedPeriod = t + delta;
+                        }
+                    }
+                }
+
+                return {
+                    frequency: sampleRate / refinedPeriod,
+                    clarity: chosenPeak.val
+                };
+            }
+
+            // --- Helper: Format MIDI Integer into Brass Note Name & Octave ---
+            function formatMidiNote(midiRounded) {
+                const pitchClass = ((midiRounded % 12) + 12) % 12;
+                const octave = Math.floor(midiRounded / 12) - 1;
+                const noteName = BRASS_NOTE_NAMES[pitchClass];
+
+                return {
+                    midi: midiRounded,
+                    pitchClass,
+                    octave,
+                    noteName,
+                    fullLabel: `${noteName}${octave}`
+                };
+            }
+
+            // --- Stabilize Concert MIDI using short mode/median buffer ---
+            function getStabilizedConcertMidi(rawMidiRounded) {
+                recentMidiBuffer.push(rawMidiRounded);
+                if (recentMidiBuffer.length > MIDI_HOLD_SIZE) {
+                    recentMidiBuffer.shift();
+                }
+
+                // Return most frequent MIDI note in the short window
+                const counts = {};
+                let bestMidi = rawMidiRounded;
+                let bestCount = 0;
+                for (let i = 0; i < recentMidiBuffer.length; i++) {
+                    const m = recentMidiBuffer[i];
+                    counts[m] = (counts[m] || 0) + 1;
+                    if (counts[m] >= bestCount) {
+                        bestCount = counts[m];
+                        bestMidi = m;
+                    }
+                }
+                return bestMidi;
+            }
+
+            // --- Frequency to Concert, Written, & Solfege Data ---
+            function frequencyToBrassNoteData(freq, transpositionSemitones) {
+                const concertMidiFloat = 12 * (Math.log2(freq / A4_FREQ)) + 69;
+                const rawConcertMidi = Math.round(concertMidiFloat);
+                const concertMidiRounded = getStabilizedConcertMidi(rawConcertMidi);
+
+                // Apply instrument transposition to obtain WRITTEN MIDI note
+                const writtenMidiRounded = concertMidiRounded + transpositionSemitones;
+
+                const concert = formatMidiNote(concertMidiRounded);
+                const written = formatMidiNote(writtenMidiRounded);
+
+                // Determine Solfege based strictly on Concert Pitch Class
+                const solfege = CONCERT_SOLFEGE_MAP[concert.pitchClass] || null;
+
+                return {
+                    concert,
+                    written,
+                    solfege,
+                    frequency: freq
+                };
+            }
+
+            // --- Update UI with Detected Written Note & Solfege ---
+            function updatePitchUI(freq) {
+                const inst = getActiveInstrument();
+                const offset = inst ? inst.semitones : 0;
+                const data = frequencyToBrassNoteData(freq, offset);
+
+                // 1. Update Written Pitch Display
+                noteCard.classList.add('active-note');
+                noteDisplay.textContent = data.written.fullLabel;
+                noteDisplay.classList.remove('placeholder');
+
+                if (offset !== 0) {
+                    concertRefDisplay.textContent = `Concert ${data.concert.fullLabel}`;
+                } else {
+                    concertRefDisplay.textContent = `Concert Pitch (${data.concert.fullLabel})`;
+                }
+
+                freqDisplay.textContent = `${freq.toFixed(1)} Hz`;
+
+                // 2. Update Solfege Box (Concert Bb=DO, C=RE, D=MI, Eb=FA, F=SOL)
+                if (data.solfege) {
+                    solfegeCard.classList.add('has-solfege');
+                    solfegeDisplay.textContent = data.solfege;
+                    solfegeDisplay.classList.remove('placeholder');
+                    solfegeSub.textContent = `Concert ${data.concert.noteName}`;
+                } else {
+                    solfegeCard.classList.remove('has-solfege');
+                    solfegeDisplay.textContent = '—';
+                    solfegeDisplay.classList.add('placeholder');
+                    solfegeSub.textContent = `Concert ${data.concert.noteName}`;
+                }
+
+                // 3. Highlight the WRITTEN note on the reference piano
+                syncPianoToDetectedNote(data.written.midi);
+            }
+
+            function resetDisplay() {
+                const inst = getActiveInstrument();
+
+                noteCard.classList.remove('active-note');
+                noteDisplay.textContent = '--';
+                noteDisplay.classList.add('placeholder');
+                concertRefDisplay.textContent = isListening
+                    ? 'Play your instrument...'
+                    : (inst ? 'Click Start to begin' : 'Select an instrument above');
+                freqDisplay.textContent = '0.0 Hz';
+
+                solfegeCard.classList.remove('has-solfege');
+                solfegeDisplay.textContent = '—';
+                solfegeDisplay.classList.add('placeholder');
+                solfegeSub.textContent = 'Concert B♭ Scale';
+
+                clearPianoHighlights();
+            }
+
+            // --- Interactive 2-Octave Piano Keyboard ---
+            function buildPianoKeyboard(startOctave) {
+                basePianoOctave = startOctave;
+                pianoKeyboard.innerHTML = '';
+
+                const endOctave = startOctave + 1;
+                octaveRangeBadge.textContent = `Octaves C${startOctave} – B${endOctave}`;
+
+                const totalWhiteKeys = 14;
+                let whiteKeyIndex = 0;
+
+                for (let oct = startOctave; oct <= endOctave; oct++) {
+                    for (let step = 0; step < 12; step++) {
+                        const midi = (oct + 1) * 12 + step;
+                        const isBlack = [1, 3, 6, 8, 10].includes(step);
+                        const labelText = `${BRASS_NOTE_NAMES[step]}${oct}`;
+
+                        if (!isBlack) {
+                            const whiteKey = document.createElement('div');
+                            whiteKey.className = 'white-key';
+                            whiteKey.dataset.midi = midi;
+                            whiteKey.setAttribute('role', 'button');
+                            whiteKey.setAttribute('aria-label', `Play written ${labelText}`);
+
+                            const label = document.createElement('span');
+                            label.className = 'key-label';
+                            label.textContent = labelText;
+                            whiteKey.appendChild(label);
+
+                            attachPianoKeyEvents(whiteKey, midi);
+                            pianoKeyboard.appendChild(whiteKey);
+                            whiteKeyIndex++;
+                        } else {
+                            const blackKey = document.createElement('div');
+                            blackKey.className = 'black-key';
+                            blackKey.dataset.midi = midi;
+                            blackKey.setAttribute('role', 'button');
+                            blackKey.setAttribute('aria-label', `Play written ${labelText}`);
+
+                            const leftPercent = (whiteKeyIndex / totalWhiteKeys) * 100;
+                            blackKey.style.left = `${leftPercent}%`;
+
+                            const label = document.createElement('span');
+                            label.className = 'key-label';
+                            label.textContent = BRASS_NOTE_NAMES[step];
+                            blackKey.appendChild(label);
+
+                            attachPianoKeyEvents(blackKey, midi);
+                            pianoKeyboard.appendChild(blackKey);
+                        }
+                    }
+                }
+            }
+
+            function syncPianoToDetectedNote(writtenMidi) {
+                const minVisibleMidi = (basePianoOctave + 1) * 12;
+                const maxVisibleMidi = (basePianoOctave + 3) * 12 - 1;
+
+                if (writtenMidi < minVisibleMidi || writtenMidi > maxVisibleMidi) {
+                    const detectedOctave = Math.floor(writtenMidi / 12) - 1;
+                    const newBaseOctave = Math.max(1, Math.min(6, detectedOctave));
+                    buildPianoKeyboard(newBaseOctave);
+                }
+
+                clearPianoHighlights();
+                const targetKey = pianoKeyboard.querySelector(`[data-midi="${writtenMidi}"]`);
+                if (targetKey) {
+                    targetKey.classList.add('detected');
+                }
+            }
+
+            function clearPianoHighlights() {
+                const activeKeys = pianoKeyboard.querySelectorAll('.detected');
+                activeKeys.forEach(k => k.classList.remove('detected'));
+            }
+
+            // --- Reference Tone Synthesizer (Plays Sounding Pitch for Selected Written Key) ---
+            function attachPianoKeyEvents(keyEl, writtenMidi) {
+                const triggerNote = (e) => {
+                    e.preventDefault();
+                    const inst = getActiveInstrument();
+                    const offset = inst ? inst.semitones : 0;
+                    const soundingMidi = writtenMidi - offset;
+                    playReferenceTone(soundingMidi);
+                    keyEl.classList.add('manual-active');
+                    setTimeout(() => keyEl.classList.remove('manual-active'), 280);
+                };
+
+                keyEl.addEventListener('mousedown', triggerNote);
+                keyEl.addEventListener('touchstart', triggerNote, { passive: false });
+            }
+
+            function playReferenceTone(soundingMidi) {
+                try {
+                    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                    if (!audioCtx) {
+                        audioCtx = new AudioContextClass();
+                    }
+                    if (audioCtx.state === 'suspended') {
+                        audioCtx.resume();
+                    }
+
+                    const freq = A4_FREQ * Math.pow(2, (soundingMidi - 69) / 12);
+                    const now = audioCtx.currentTime;
+
+                    const osc1 = audioCtx.createOscillator();
+                    const osc2 = audioCtx.createOscillator();
+                    const gainNode = audioCtx.createGain();
+
+                    osc1.type = 'triangle';
+                    osc1.frequency.setValueAtTime(freq, now);
+
+                    osc2.type = 'sine';
+                    osc2.frequency.setValueAtTime(freq * 2, now);
+
+                    const osc2Gain = audioCtx.createGain();
+                    osc2Gain.gain.setValueAtTime(0.15, now);
+
+                    gainNode.gain.setValueAtTime(0.0001, now);
+                    gainNode.gain.exponentialRampToValueAtTime(0.22, now + 0.02);
+                    gainNode.gain.exponentialRampToValueAtTime(0.0001, now + 0.65);
+
+                    osc1.connect(gainNode);
+                    osc2.connect(osc2Gain);
+                    osc2Gain.connect(gainNode);
+                    gainNode.connect(audioCtx.destination);
+
+                    osc1.start(now);
+                    osc2.start(now);
+                    osc1.stop(now + 0.68);
+                    osc2.stop(now + 0.68);
+                } catch (e) {
+                    // Ignore audio synthesis errors if blocked
+                }
+            }
+
+            // --- Responsive Waveform Canvas ---
+            function resizeCanvas() {
+                const rect = canvas.parentElement.getBoundingClientRect();
+                const dpr = window.devicePixelRatio || 1;
+                canvas.width = rect.width * dpr;
+                canvas.height = rect.height * dpr;
+                canvasCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            }
+
+            function drawIdleWaveform() {
+                const width = canvas.parentElement.clientWidth;
+                const height = canvas.parentElement.clientHeight;
+                canvasCtx.clearRect(0, 0, width, height);
+
+                canvasCtx.beginPath();
+                canvasCtx.strokeStyle = '#94a3b8';
+                canvasCtx.lineWidth = 1.5;
+                canvasCtx.setLineDash([4, 4]);
+                canvasCtx.moveTo(0, height / 2);
+                canvasCtx.lineTo(width, height / 2);
+                canvasCtx.stroke();
+                canvasCtx.setLineDash([]);
+            }
+
+            function drawLiveWaveform(buffer) {
+                const width = canvas.parentElement.clientWidth;
+                const height = canvas.parentElement.clientHeight;
+                canvasCtx.clearRect(0, 0, width, height);
+
+                canvasCtx.beginPath();
+                canvasCtx.strokeStyle = '#2563eb';
+                canvasCtx.lineWidth = 2;
+
+                const sliceCount = 256;
+                const step = Math.floor(buffer.length / sliceCount);
+                const sliceWidth = width / sliceCount;
+                let x = 0;
+
+                for (let i = 0; i < sliceCount; i++) {
+                    const sample = buffer[i * step];
+                    const y = (0.5 - sample * 0.45) * height;
+                    if (i === 0) {
+                        canvasCtx.moveTo(x, y);
+                    } else {
+                        canvasCtx.lineTo(x, y);
+                    }
+                    x += sliceWidth;
+                }
+
+                canvasCtx.stroke();
+            }
+
+            // Boot standalone app
+            init();
+        })();
+    </script>
+</body>
+</html>
