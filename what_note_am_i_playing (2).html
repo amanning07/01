@@ -1,0 +1,2205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>What Note Am I Playing?</title>
+    <style>
+        /* Modern Dark-Slate Music Studio Palette & Design Tokens */
+        :root {
+            --bg-app: #0b1120;
+            --bg-card: #111827;
+            --bg-panel: #1e293b;
+            --bg-subtle: #0f172a;
+            --text-primary: #f8fafc;
+            --text-secondary: #cbd5e1;
+            --text-muted: #64748b;
+            --border-color: #293548;
+            --border-bright: #3b4b63;
+            --accent-primary: #3b82f6;
+            --accent-hover: #60a5fa;
+            --accent-soft: rgba(59, 130, 246, 0.16);
+            --accent-glow: rgba(59, 130, 246, 0.35);
+            --success: #22c55e;
+            --success-soft: rgba(34, 197, 94, 0.16);
+            --warning: #f59e0b;
+            --warning-soft: rgba(245, 158, 11, 0.16);
+            --danger: #ef4444;
+            --danger-hover: #f87171;
+            --danger-soft: rgba(239, 68, 68, 0.18);
+            --solfege-accent: #a78bfa;
+            --solfege-soft: rgba(167, 139, 250, 0.16);
+            --shadow-md: 0 8px 24px -4px rgba(0, 0, 0, 0.45);
+            --shadow-lg: 0 18px 40px -10px rgba(0, 0, 0, 0.65);
+            --radius-lg: 18px;
+            --radius-md: 12px;
+            --radius-sm: 8px;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background: radial-gradient(circle at top center, #172554 0%, #0b1120 45%, #070b14 100%);
+            color: var(--text-primary);
+            line-height: 1.45;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 14px;
+            overflow-x: hidden;
+        }
+
+        /* =====================================================================
+           1. EMBEDDED IFRAME LAUNCHER VIEW
+           ===================================================================== */
+        #iframe-launcher-screen {
+            display: none;
+            width: 100%;
+            max-width: 560px;
+            background-color: var(--bg-card);
+            border: 1px solid var(--border-bright);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-lg);
+            padding: 40px 26px;
+            text-align: center;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 18px;
+        }
+
+        body.is-embedded #iframe-launcher-screen {
+            display: flex;
+        }
+
+        body.is-embedded #mode-select-screen,
+        body.is-embedded #main-app {
+            display: none !important;
+        }
+
+        .launcher-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            background: linear-gradient(135deg, #2563eb 0%, #3b82f6 100%);
+            color: #ffffff;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: var(--radius-md);
+            padding: 20px 28px;
+            font-size: 1.1rem;
+            font-weight: 800;
+            line-height: 1.35;
+            cursor: pointer;
+            box-shadow: 0 10px 25px rgba(37, 99, 235, 0.35);
+            transition: transform 0.12s ease, box-shadow 0.15s ease, filter 0.15s ease;
+            width: 100%;
+            max-width: 480px;
+        }
+
+        .launcher-btn:hover {
+            transform: translateY(-2px);
+            filter: brightness(1.08);
+            box-shadow: 0 14px 30px rgba(37, 99, 235, 0.45);
+        }
+
+        .launcher-btn:active {
+            transform: translateY(0);
+        }
+
+        .popup-fallback-box {
+            display: none;
+            flex-direction: column;
+            gap: 8px;
+            background-color: var(--bg-panel);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            padding: 12px 16px;
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            width: 100%;
+            max-width: 480px;
+        }
+
+        .popup-fallback-box.visible {
+            display: flex;
+        }
+
+        .popup-fallback-link {
+            color: var(--accent-hover);
+            font-weight: 800;
+            text-decoration: underline;
+            font-size: 0.95rem;
+        }
+
+        /* =====================================================================
+           2. MODE SELECTION SCREEN
+           ===================================================================== */
+        #mode-select-screen {
+            width: 100%;
+            max-width: 860px;
+            background-color: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-lg);
+            padding: 32px 26px;
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+            margin: auto;
+        }
+
+        #mode-select-screen.hidden {
+            display: none;
+        }
+
+        .mode-hero {
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .mode-hero-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background-color: var(--accent-soft);
+            color: var(--accent-hover);
+            border: 1px solid rgba(59, 130, 246, 0.35);
+            padding: 4px 12px;
+            border-radius: 999px;
+            font-size: 0.75rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+        }
+
+        .mode-hero h1 {
+            font-size: clamp(1.65rem, 3.5vw, 2.2rem);
+            font-weight: 900;
+            letter-spacing: -0.025em;
+            color: var(--text-primary);
+        }
+
+        .mode-hero p {
+            font-size: 0.95rem;
+            color: var(--text-secondary);
+            max-width: 540px;
+        }
+
+        .mode-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 16px;
+        }
+
+        @media (max-width: 720px) {
+            .mode-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .mode-card-btn {
+            background-color: var(--bg-panel);
+            border: 2px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            padding: 22px 18px;
+            text-align: left;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            color: var(--text-primary);
+            transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .mode-card-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: var(--shadow-md);
+        }
+
+        .mode-card-btn[data-mode="beginner"]:hover {
+            border-color: #22c55e;
+            background-color: rgba(34, 197, 94, 0.08);
+        }
+
+        .mode-card-btn[data-mode="intermediate"]:hover {
+            border-color: #3b82f6;
+            background-color: rgba(59, 130, 246, 0.08);
+        }
+
+        .mode-card-btn[data-mode="advanced"]:hover {
+            border-color: #a78bfa;
+            background-color: rgba(167, 139, 250, 0.08);
+        }
+
+        .mode-level-tag {
+            display: inline-flex;
+            align-items: center;
+            align-self: flex-start;
+            font-size: 0.7rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            padding: 3px 10px;
+            border-radius: 999px;
+        }
+
+        .tag-beginner {
+            background-color: var(--success-soft);
+            color: #4ade80;
+            border: 1px solid rgba(34, 197, 94, 0.35);
+        }
+
+        .tag-intermediate {
+            background-color: var(--accent-soft);
+            color: #60a5fa;
+            border: 1px solid rgba(59, 130, 246, 0.35);
+        }
+
+        .tag-advanced {
+            background-color: var(--solfege-soft);
+            color: #c4b5fd;
+            border: 1px solid rgba(167, 139, 250, 0.35);
+        }
+
+        .mode-card-title {
+            font-size: 1.25rem;
+            font-weight: 800;
+            color: var(--text-primary);
+            letter-spacing: -0.015em;
+        }
+
+        .mode-card-desc {
+            font-size: 0.86rem;
+            color: var(--text-secondary);
+            line-height: 1.5;
+            flex-grow: 1;
+        }
+
+        .mode-card-cta {
+            margin-top: 6px;
+            font-size: 0.82rem;
+            font-weight: 800;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            color: var(--text-primary);
+        }
+
+        /* =====================================================================
+           3. MAIN INTERACTIVE APP
+           ===================================================================== */
+        #main-app {
+            width: 100%;
+            max-width: 880px;
+            background-color: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-lg);
+            padding: 18px 22px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            margin: auto;
+        }
+
+        #main-app.hidden {
+            display: none;
+        }
+
+        /* Visibility Rules per Mode */
+        body[data-mode="beginner"] .intermediate-only,
+        body[data-mode="beginner"] .advanced-only,
+        body[data-mode="beginner"] .keyboard-section {
+            display: none !important;
+        }
+
+        body[data-mode="intermediate"] .advanced-only {
+            display: none !important;
+        }
+
+        body[data-mode="advanced"] .beginner-intermediate-only,
+        body[data-mode="advanced"] .intermediate-only {
+            display: none !important;
+        }
+
+        /* Header */
+        header {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 12px;
+        }
+
+        .title-group h1 {
+            font-size: 1.32rem;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .title-group p {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-top: 2px;
+        }
+
+        .header-mode-pill {
+            font-size: 0.68rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            padding: 2px 8px;
+            border-radius: 999px;
+        }
+
+        .btn-change-mode {
+            background-color: var(--bg-panel);
+            color: var(--text-primary);
+            border: 1px solid var(--border-bright);
+            border-radius: var(--radius-sm);
+            padding: 8px 14px;
+            font-size: 0.82rem;
+            font-weight: 700;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            transition: background-color 0.15s ease, border-color 0.15s ease;
+        }
+
+        .btn-change-mode:hover {
+            background-color: var(--border-color);
+            border-color: var(--accent-hover);
+        }
+
+        /* Instrument Selector */
+        .instrument-section {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .step-label {
+            font-size: 0.72rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--text-secondary);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .step-badge {
+            background-color: var(--accent-soft);
+            color: var(--accent-hover);
+            padding: 1px 8px;
+            border-radius: 999px;
+            font-size: 0.68rem;
+        }
+
+        .instrument-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 8px;
+        }
+
+        @media (max-width: 640px) {
+            .instrument-grid {
+                grid-template-columns: repeat(3, 1fr);
+            }
+        }
+
+        @media (max-width: 400px) {
+            .instrument-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        .instrument-btn {
+            background-color: var(--bg-panel);
+            border: 2px solid var(--border-color);
+            border-radius: var(--radius-md);
+            padding: 10px 8px;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 2px;
+            color: var(--text-primary);
+            transition: all 0.15s ease;
+            text-align: center;
+            min-height: 60px;
+        }
+
+        .instrument-btn:hover {
+            border-color: var(--accent-primary);
+            background-color: rgba(59, 130, 246, 0.1);
+        }
+
+        .instrument-btn.selected {
+            border-color: var(--accent-hover);
+            background-color: var(--accent-soft);
+            box-shadow: 0 0 14px var(--accent-glow);
+        }
+
+        .instrument-name {
+            font-size: 0.92rem;
+            font-weight: 800;
+            color: var(--text-primary);
+        }
+
+        .instrument-btn.selected .instrument-name {
+            color: #93c5fd;
+        }
+
+        .instrument-key {
+            font-size: 0.7rem;
+            font-weight: 600;
+            color: var(--text-secondary);
+        }
+
+        /* Baritone Clef Toggle */
+        .baritone-clef-bar {
+            display: none;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 8px;
+            background-color: var(--bg-panel);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            padding: 8px 12px;
+            font-size: 0.82rem;
+        }
+
+        .baritone-clef-bar.visible {
+            display: flex;
+        }
+
+        .baritone-clef-bar span {
+            font-weight: 700;
+            color: var(--text-secondary);
+        }
+
+        .clef-toggle {
+            display: inline-flex;
+            background-color: var(--bg-subtle);
+            padding: 3px;
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--border-color);
+        }
+
+        .clef-toggle button {
+            border: none;
+            background: transparent;
+            color: var(--text-secondary);
+            font-size: 0.78rem;
+            font-weight: 700;
+            padding: 5px 10px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .clef-toggle button.active {
+            background-color: var(--accent-primary);
+            color: #ffffff;
+        }
+
+        /* Action Bar (Start / Stop Mic) */
+        .action-bar {
+            display: none;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+            background-color: var(--bg-panel);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            padding: 10px 14px;
+        }
+
+        .action-bar.visible {
+            display: flex;
+        }
+
+        .selected-summary strong {
+            display: block;
+            font-size: 0.94rem;
+            color: var(--text-primary);
+        }
+
+        .selected-summary small {
+            font-size: 0.76rem;
+            color: var(--text-secondary);
+            font-weight: 600;
+        }
+
+        .btn-mic {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            background: linear-gradient(135deg, #2563eb 0%, #3b82f6 100%);
+            color: #ffffff;
+            border: none;
+            border-radius: var(--radius-md);
+            padding: 10px 22px;
+            font-size: 0.95rem;
+            font-weight: 800;
+            cursor: pointer;
+            transition: filter 0.15s ease, transform 0.1s ease;
+            box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35);
+            min-height: 42px;
+        }
+
+        .btn-mic:hover {
+            filter: brightness(1.1);
+        }
+
+        .btn-mic:active {
+            transform: scale(0.98);
+        }
+
+        .btn-mic.listening {
+            background: linear-gradient(135deg, #dc2626 0%, #ef4444 100%);
+            box-shadow: 0 4px 14px rgba(220, 38, 38, 0.35);
+        }
+
+        .pulse-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: #ffffff;
+            display: none;
+        }
+
+        .btn-mic.listening .pulse-dot {
+            display: inline-block;
+            animation: pulse 1.2s infinite ease-in-out;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(0.85); opacity: 0.6; }
+            50% { transform: scale(1.25); opacity: 1; }
+        }
+
+        /* Error Banner */
+        .alert-banner {
+            display: none;
+            align-items: flex-start;
+            gap: 10px;
+            background-color: var(--danger-soft);
+            border: 1px solid var(--danger);
+            color: var(--text-primary);
+            padding: 10px 14px;
+            border-radius: var(--radius-md);
+            font-size: 0.85rem;
+        }
+
+        .alert-banner.visible {
+            display: flex;
+        }
+
+        /* Primary Display Grid: Written Note + Solfege + Staff */
+        .display-grid {
+            display: grid;
+            grid-template-columns: 1fr 0.85fr 1.25fr;
+            gap: 12px;
+            align-items: stretch;
+        }
+
+        body[data-mode="advanced"] .display-grid {
+            grid-template-columns: 1fr 1.35fr;
+        }
+
+        @media (max-width: 720px) {
+            .display-grid,
+            body[data-mode="advanced"] .display-grid {
+                grid-template-columns: 1fr 1fr;
+            }
+            .staff-card {
+                grid-column: 1 / -1;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .display-grid,
+            body[data-mode="advanced"] .display-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .info-card {
+            background-color: var(--bg-panel);
+            border: 2px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+            min-height: 170px;
+        }
+
+        .card-eyebrow {
+            font-size: 0.7rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--text-secondary);
+            margin-bottom: 4px;
+        }
+
+        /* Written Note Card */
+        .note-card.active-note {
+            border-color: var(--accent-hover);
+            background-color: rgba(59, 130, 246, 0.14);
+            box-shadow: 0 0 20px rgba(59, 130, 246, 0.2);
+        }
+
+        .note-value {
+            font-size: 3.7rem;
+            font-weight: 900;
+            line-height: 1.05;
+            letter-spacing: -0.03em;
+            color: var(--text-primary);
+            min-height: 66px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .note-value.placeholder {
+            color: var(--text-muted);
+            font-size: 3rem;
+        }
+
+        .concert-ref {
+            margin-top: 4px;
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: var(--text-secondary);
+            min-height: 18px;
+        }
+
+        .freq-pill {
+            margin-top: 6px;
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: var(--text-secondary);
+            background-color: var(--bg-subtle);
+            padding: 3px 10px;
+            border-radius: 999px;
+            border: 1px solid var(--border-color);
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* Solfege Card */
+        .solfege-card.has-solfege {
+            border-color: var(--solfege-accent);
+            background-color: var(--solfege-soft);
+            box-shadow: 0 0 20px rgba(167, 139, 250, 0.2);
+        }
+
+        .solfege-card.has-solfege .card-eyebrow {
+            color: #c4b5fd;
+        }
+
+        .solfege-value {
+            font-size: 3.35rem;
+            font-weight: 900;
+            line-height: 1.05;
+            color: var(--text-primary);
+            min-height: 66px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .solfege-card.has-solfege .solfege-value {
+            color: #ddd6fe;
+        }
+
+        .solfege-value.placeholder {
+            color: var(--text-muted);
+            font-size: 2.8rem;
+        }
+
+        /* Musical Staff Card (Inline SVG) */
+        .staff-card {
+            padding: 12px 14px;
+        }
+
+        .staff-card.active-note {
+            border-color: var(--accent-hover);
+            box-shadow: 0 0 18px rgba(59, 130, 246, 0.16);
+        }
+
+        .staff-svg-wrap {
+            width: 100%;
+            max-width: 280px;
+            height: 132px;
+            background-color: #f8fafc;
+            border-radius: var(--radius-md);
+            border: 1px solid #cbd5e1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            margin-top: 4px;
+        }
+
+        .staff-svg-wrap svg {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        /* =====================================================================
+           INTERMEDIATE: SIMPLE VISUAL TUNER
+           ===================================================================== */
+        .simple-tuner-box {
+            background-color: var(--bg-panel);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            padding: 14px 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .tuner-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.76rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--text-secondary);
+        }
+
+        .tuner-status-badge {
+            font-size: 0.75rem;
+            font-weight: 800;
+            padding: 2px 10px;
+            border-radius: 999px;
+            background-color: var(--bg-subtle);
+            color: var(--text-muted);
+            border: 1px solid var(--border-color);
+        }
+
+        .tuner-status-badge.in-tune {
+            background-color: var(--success-soft);
+            color: #4ade80;
+            border-color: var(--success);
+        }
+
+        .tuner-status-badge.flat,
+        .tuner-status-badge.sharp {
+            background-color: var(--warning-soft);
+            color: #fbbf24;
+            border-color: var(--warning);
+        }
+
+        .tuner-track-wrap {
+            position: relative;
+            height: 36px;
+            background-color: var(--bg-subtle);
+            border-radius: 999px;
+            border: 1px solid var(--border-bright);
+            display: flex;
+            align-items: center;
+            overflow: hidden;
+        }
+
+        .tuner-green-zone {
+            position: absolute;
+            left: 45%;
+            width: 10%;
+            height: 100%;
+            background-color: rgba(34, 197, 94, 0.22);
+            border-left: 1px solid rgba(34, 197, 94, 0.5);
+            border-right: 1px solid rgba(34, 197, 94, 0.5);
+        }
+
+        .tuner-center-line {
+            position: absolute;
+            left: 50%;
+            top: 0;
+            bottom: 0;
+            width: 2px;
+            background-color: var(--success);
+            transform: translateX(-50%);
+            z-index: 1;
+        }
+
+        .tuner-needle {
+            position: absolute;
+            top: 4px;
+            bottom: 4px;
+            width: 6px;
+            border-radius: 999px;
+            background-color: var(--text-muted);
+            left: 50%;
+            transform: translateX(-50%);
+            transition: left 0.08s ease-out, background-color 0.12s ease;
+            z-index: 2;
+            box-shadow: 0 0 8px rgba(0, 0, 0, 0.5);
+        }
+
+        .tuner-needle.in-tune {
+            background-color: #4ade80;
+            box-shadow: 0 0 12px rgba(34, 197, 94, 0.8);
+        }
+
+        .tuner-needle.off-tune {
+            background-color: #f59e0b;
+            box-shadow: 0 0 10px rgba(245, 158, 11, 0.7);
+        }
+
+        .tuner-scale-labels {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.74rem;
+            font-weight: 700;
+            color: var(--text-muted);
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* =====================================================================
+           ADVANCED: 4-BAND OVERTONE STROBE TUNER
+           ===================================================================== */
+        .strobe-tuner-box {
+            background-color: var(--bg-panel);
+            border: 1px solid var(--border-bright);
+            border-radius: var(--radius-lg);
+            padding: 14px 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .strobe-canvas-wrap {
+            width: 100%;
+            height: 156px;
+            background-color: #060911;
+            border-radius: var(--radius-md);
+            border: 1px solid var(--border-bright);
+            overflow: hidden;
+            position: relative;
+        }
+
+        #strobe-canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        .strobe-readout-bar {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            font-size: 0.82rem;
+            font-weight: 700;
+            color: var(--text-secondary);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .strobe-cents-value {
+            color: var(--text-primary);
+            font-size: 0.96rem;
+            font-weight: 800;
+        }
+
+        /* =====================================================================
+           INTERACTIVE 2-OCTAVE REFERENCE KEYBOARD
+           ===================================================================== */
+        .keyboard-section {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .piano-header {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .piano-title {
+            font-size: 0.74rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--text-secondary);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .octave-badge {
+            background-color: var(--bg-panel);
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-size: 0.7rem;
+            font-weight: 700;
+            text-transform: none;
+            letter-spacing: 0;
+        }
+
+        .piano-hint {
+            font-size: 0.74rem;
+            color: var(--text-muted);
+        }
+
+        .piano-keyboard {
+            position: relative;
+            width: 100%;
+            height: 112px;
+            display: flex;
+            user-select: none;
+            background-color: var(--bg-subtle);
+            padding: 6px;
+            border-radius: var(--radius-md);
+            border: 1px solid var(--border-color);
+        }
+
+        .white-key {
+            flex: 1;
+            height: 100%;
+            background-color: #f8fafc;
+            border: 1px solid #94a3b8;
+            border-radius: 0 0 6px 6px;
+            margin: 0 1px;
+            position: relative;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            align-items: center;
+            padding-bottom: 6px;
+            transition: background-color 0.08s ease;
+            z-index: 1;
+        }
+
+        .white-key:hover {
+            background-color: #e2e8f0;
+        }
+
+        .white-key.manual-active {
+            background-color: #cbd5e1;
+        }
+
+        .white-key.detected {
+            background-color: #3b82f6;
+            border-color: #60a5fa;
+        }
+
+        .white-key .key-label {
+            font-size: 0.66rem;
+            font-weight: 800;
+            color: #334155;
+            pointer-events: none;
+        }
+
+        .white-key.detected .key-label {
+            color: #ffffff;
+        }
+
+        .black-key {
+            position: absolute;
+            top: 6px;
+            width: 4.3%;
+            height: 60%;
+            background-color: #0f172a;
+            border: 1px solid #334155;
+            border-radius: 0 0 5px 5px;
+            z-index: 2;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            align-items: center;
+            padding-bottom: 5px;
+            transform: translateX(-50%);
+            transition: background-color 0.08s ease;
+            box-shadow: 0 3px 6px rgba(0, 0, 0, 0.5);
+        }
+
+        .black-key:hover {
+            background-color: #1e293b;
+        }
+
+        .black-key.manual-active {
+            background-color: #334155;
+        }
+
+        .black-key.detected {
+            background-color: #2563eb;
+            border-color: #93c5fd;
+        }
+
+        .black-key .key-label {
+            font-size: 0.54rem;
+            font-weight: 700;
+            color: #cbd5e1;
+            pointer-events: none;
+            line-height: 1.05;
+        }
+
+        .black-key.detected .key-label {
+            color: #ffffff;
+        }
+
+        @media (max-width: 480px) {
+            .black-key .key-label {
+                display: none;
+            }
+            .note-value {
+                font-size: 3.1rem;
+            }
+            .solfege-value {
+                font-size: 2.8rem;
+            }
+        }
+    </style>
+    <script>
+        (function () {
+            var isEmbedded = false;
+            try {
+                isEmbedded = (window.self !== window.top);
+            } catch (e) {
+                isEmbedded = true;
+            }
+            if (window.location.hash === '#standalone') {
+                isEmbedded = false;
+            }
+            window.__IS_EMBEDDED__ = isEmbedded;
+        })();
+    </script>
+</head>
+<body data-mode="beginner">
+    <script>
+        if (window.__IS_EMBEDDED__) {
+            document.body.classList.add('is-embedded');
+        }
+    </script>
+
+    <!-- =======================================================================
+         1. EMBEDDED IFRAME LAUNCHER VIEW
+         ======================================================================= -->
+    <div id="iframe-launcher-screen" role="region" aria-label="Launch What Note Machine">
+        <button type="button" id="btn-open-new-tab" class="launcher-btn">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0;">
+                <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+                <polyline points="15 3 21 3 21 9"></polyline>
+                <line x1="10" y1="14" x2="21" y2="3"></line>
+            </svg>
+            <span>Click here to open the "What Note?" Machine in a new tab</span>
+        </button>
+
+        <div id="popup-fallback-box" class="popup-fallback-box" role="alert">
+            <span>Your browser blocked the automatic new tab. Click the link below to open it:</span>
+            <a id="popup-fallback-link" class="popup-fallback-link" href="#" target="_blank" rel="noopener noreferrer">
+                Open the "What Note?" Machine in a new tab &rarr;
+            </a>
+        </div>
+    </div>
+
+    <!-- =======================================================================
+         2. MODE SELECTION SCREEN
+         ======================================================================= -->
+    <section id="mode-select-screen" aria-label="Choose Practice Mode">
+        <div class="mode-hero">
+            <span class="mode-hero-badge">Brass Band Tool</span>
+            <h1>What Note Am I Playing?</h1>
+            <p>Choose your skill level to get started. You can switch modes at any time.</p>
+        </div>
+
+        <div class="mode-grid">
+            <button type="button" class="mode-card-btn" data-mode="beginner">
+                <span class="mode-level-tag tag-beginner">Beginner</span>
+                <div class="mode-card-title">Beginner Mode</div>
+                <div class="mode-card-desc">Instrument selector, written note name, solfege, and note on the staff.</div>
+                <span class="mode-card-cta">Launch Beginner &rarr;</span>
+            </button>
+
+            <button type="button" class="mode-card-btn" data-mode="intermediate">
+                <span class="mode-level-tag tag-intermediate">Intermediate</span>
+                <div class="mode-card-title">Intermediate Mode</div>
+                <div class="mode-card-desc">Adds an interactive reference pitch keyboard and a simple visual tuner.</div>
+                <span class="mode-card-cta">Launch Intermediate &rarr;</span>
+            </button>
+
+            <button type="button" class="mode-card-btn" data-mode="advanced">
+                <span class="mode-level-tag tag-advanced">Advanced</span>
+                <div class="mode-card-title">Advanced Mode</div>
+                <div class="mode-card-desc">Removes solfege and upgrades to a full multi-band overtone strobe tuner.</div>
+                <span class="mode-card-cta">Launch Advanced &rarr;</span>
+            </button>
+        </div>
+    </section>
+
+    <!-- =======================================================================
+         3. MAIN INTERACTIVE APP
+         ======================================================================= -->
+    <main id="main-app" class="hidden" role="application" aria-label="What Note Am I Playing Brass Pitch Detector">
+        <header>
+            <div class="title-group">
+                <h1>
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="color: var(--accent-hover);">
+                        <path d="M9 18V5l12-2v13"></path>
+                        <circle cx="6" cy="18" r="3"></circle>
+                        <circle cx="18" cy="16" r="3"></circle>
+                    </svg>
+                    What Note Am I Playing?
+                </h1>
+                <p>
+                    <span>Brass Written-Pitch Detector</span>
+                    <span id="header-mode-pill" class="header-mode-pill tag-beginner">Beginner Mode</span>
+                </p>
+            </div>
+            <button type="button" id="btn-change-mode" class="btn-change-mode">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="19" y1="12" x2="5" y2="12"></line>
+                    <polyline points="12 19 5 12 12 5"></polyline>
+                </svg>
+                Change Mode
+            </button>
+        </header>
+
+        <!-- Step 1: Instrument Selector -->
+        <section class="instrument-section" aria-label="Select Your Instrument">
+            <div class="step-label">
+                <span class="step-badge">Step 1</span>
+                <span>Choose Your Instrument</span>
+            </div>
+            <div class="instrument-grid" role="group" aria-label="Brass Instruments">
+                <button type="button" class="instrument-btn" data-instrument="trumpet">
+                    <span class="instrument-name">Trumpet</span>
+                    <span class="instrument-key">B♭ Written</span>
+                </button>
+                <button type="button" class="instrument-btn" data-instrument="horn">
+                    <span class="instrument-name">Horn</span>
+                    <span class="instrument-key">F Written</span>
+                </button>
+                <button type="button" class="instrument-btn" data-instrument="trombone">
+                    <span class="instrument-name">Trombone</span>
+                    <span class="instrument-key">Concert C</span>
+                </button>
+                <button type="button" class="instrument-btn" data-instrument="baritone">
+                    <span class="instrument-name">Baritone</span>
+                    <span class="instrument-key" id="baritone-btn-sub">B.C. (Concert C)</span>
+                </button>
+                <button type="button" class="instrument-btn" data-instrument="tuba">
+                    <span class="instrument-name">Tuba</span>
+                    <span class="instrument-key">Concert C</span>
+                </button>
+            </div>
+
+            <div id="baritone-clef-bar" class="baritone-clef-bar">
+                <span>Baritone Clef:</span>
+                <div class="clef-toggle" role="group" aria-label="Baritone Clef Selection">
+                    <button type="button" id="btn-bari-bc" class="active" data-clef="bc">Bass Clef (Concert C)</button>
+                    <button type="button" id="btn-bari-tc" data-clef="tc">Treble Clef (B♭)</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Step 2: Start / Stop Mic Bar -->
+        <section id="action-bar" class="action-bar" aria-label="Start Microphone">
+            <div class="selected-summary">
+                <strong id="selected-instrument-title">Step 2: Ready to Listen</strong>
+                <small id="selected-instrument-desc">Click Start and allow microphone access to detect your written note.</small>
+            </div>
+            <button type="button" id="btn-toggle-mic" class="btn-mic" aria-pressed="false">
+                <span class="pulse-dot"></span>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
+                    <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+                    <line x1="12" y1="19" x2="12" y2="23"></line>
+                    <line x1="8" y1="23" x2="16" y2="23"></line>
+                </svg>
+                <span id="mic-btn-text">Start</span>
+            </button>
+        </section>
+
+        <!-- Error Banner -->
+        <div id="error-banner" class="alert-banner" role="alert">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--danger)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0; margin-top: 1px;">
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="12" y1="8" x2="12" y2="12"></line>
+                <line x1="12" y1="16" x2="12.01" y2="16"></line>
+            </svg>
+            <div id="error-message">
+                <strong>Microphone Access Needed:</strong> Please allow microphone permissions in your browser.
+            </div>
+        </div>
+
+        <!-- Primary Cards: Written Note | Solfege (hidden in Advanced) | Live Staff -->
+        <section class="display-grid" aria-live="polite">
+            <div id="note-card" class="info-card note-card">
+                <span id="note-card-label" class="card-eyebrow">Written Note</span>
+                <div id="note-display" class="note-value placeholder">--</div>
+                <div id="concert-ref-display" class="concert-ref">Select an instrument above</div>
+                <div id="freq-display" class="freq-pill">0.0 Hz</div>
+            </div>
+
+            <div id="solfege-card" class="info-card solfege-card beginner-intermediate-only">
+                <span class="card-eyebrow">SOLFEGE</span>
+                <div id="solfege-display" class="solfege-value placeholder">—</div>
+                <div id="solfege-sub" class="concert-ref">Concert B♭ Scale</div>
+            </div>
+
+            <div id="staff-card" class="info-card staff-card">
+                <span id="staff-label" class="card-eyebrow">Note on the Staff</span>
+                <div class="staff-svg-wrap" id="staff-svg-wrap">
+                    <!-- Rendered dynamically by renderStaffSVG() -->
+                </div>
+            </div>
+        </section>
+
+        <!-- INTERMEDIATE MODE: Simple Visual Tuner -->
+        <section class="simple-tuner-box intermediate-only" aria-label="Simple Visual Tuner">
+            <div class="tuner-header">
+                <span>Simple Intonation Tuner</span>
+                <span id="simple-tuner-badge" class="tuner-status-badge">Waiting...</span>
+            </div>
+            <div class="tuner-track-wrap">
+                <div class="tuner-green-zone"></div>
+                <div class="tuner-center-line"></div>
+                <div id="simple-tuner-needle" class="tuner-needle"></div>
+            </div>
+            <div class="tuner-scale-labels">
+                <span>-50¢ Flat</span>
+                <span id="simple-cents-readout" style="color: var(--text-primary); font-size: 0.85rem;">0¢</span>
+                <span>+50¢ Sharp</span>
+            </div>
+        </section>
+
+        <!-- ADVANCED MODE: Multi-Band Overtone Strobe Tuner -->
+        <section class="strobe-tuner-box advanced-only" aria-label="Overtone Strobe Tuner">
+            <div class="tuner-header">
+                <span>Overtone Strobe Tuner (1st – 4th Partials)</span>
+                <span id="strobe-status-badge" class="tuner-status-badge">Standby</span>
+            </div>
+            <div class="strobe-canvas-wrap">
+                <canvas id="strobe-canvas"></canvas>
+            </div>
+            <div class="strobe-readout-bar">
+                <span>Drift Left = Flat &nbsp;|&nbsp; Steady Green = In Tune &nbsp;|&nbsp; Drift Right = Sharp</span>
+                <span>Deviation: <span id="strobe-cents-readout" class="strobe-cents-value">0.0¢</span> &nbsp;|&nbsp; <span id="strobe-freq-readout">0.0 Hz</span></span>
+            </div>
+        </section>
+
+        <!-- INTERMEDIATE & ADVANCED: Reference Pitch Keyboard -->
+        <section class="keyboard-section" aria-label="Interactive Reference Piano">
+            <div class="piano-header">
+                <div class="piano-title">
+                    <span>Reference Pitch Keyboard</span>
+                    <span id="octave-range-badge" class="octave-badge">Octaves C3 – B4</span>
+                </div>
+                <span class="piano-hint">Click or tap any key to hear its sounding pitch</span>
+            </div>
+            <div id="piano-keyboard" class="piano-keyboard"></div>
+        </section>
+    </main>
+
+    <script>
+        (function () {
+            'use strict';
+
+            // =================================================================
+            // 1. EMBEDDED IFRAME LAUNCHER
+            // =================================================================
+            const btnOpenNewTab = document.getElementById('btn-open-new-tab');
+            const popupFallbackBox = document.getElementById('popup-fallback-box');
+            const popupFallbackLink = document.getElementById('popup-fallback-link');
+
+            function buildStandaloneHtml() {
+                const docClone = document.documentElement.cloneNode(true);
+                const clonedBody = docClone.querySelector('body');
+                if (clonedBody) clonedBody.classList.remove('is-embedded');
+                const clonedLauncher = docClone.querySelector('#iframe-launcher-screen');
+                if (clonedLauncher) clonedLauncher.remove();
+
+                const head = docClone.querySelector('head');
+                if (head) {
+                    const flagScript = document.createElement('script');
+                    flagScript.textContent = 'window.__IS_EMBEDDED__ = false; if (window.location.hash !== "#standalone") { try { history.replaceState(null, "", "#standalone"); } catch(e) {} }';
+                    head.insertBefore(flagScript, head.firstChild);
+                }
+                return '<!DOCTYPE html>\n' + docClone.outerHTML;
+            }
+
+            function launchInNewTab() {
+                const standaloneHtml = buildStandaloneHtml();
+                let blobUrl = null;
+                try {
+                    const blob = new Blob([standaloneHtml], { type: 'text/html;charset=utf-8' });
+                    blobUrl = URL.createObjectURL(blob);
+                } catch (e) {
+                    blobUrl = null;
+                }
+
+                if (blobUrl) {
+                    if (popupFallbackLink) popupFallbackLink.href = blobUrl;
+                    const newWin = window.open(blobUrl, '_blank');
+                    if (!newWin || newWin.closed || typeof newWin.closed === 'undefined') {
+                        const writeWin = window.open('', '_blank');
+                        if (writeWin) {
+                            writeWin.document.open();
+                            writeWin.document.write(standaloneHtml);
+                            writeWin.document.close();
+                        } else if (popupFallbackBox) {
+                            popupFallbackBox.classList.add('visible');
+                        }
+                    }
+                } else {
+                    const writeWin = window.open('', '_blank');
+                    if (writeWin) {
+                        writeWin.document.open();
+                        writeWin.document.write(standaloneHtml);
+                        writeWin.document.close();
+                    }
+                }
+            }
+
+            if (btnOpenNewTab) {
+                btnOpenNewTab.addEventListener('click', launchInNewTab);
+            }
+            if (window.__IS_EMBEDDED__) return;
+
+            // =================================================================
+            // 2. CONSTANTS & MUSICAL DEFINITIONS
+            // =================================================================
+            const A4_FREQ = 440.0;
+            const BRASS_NOTE_NAMES = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
+            const DIATONIC_INDEX   = [0,   1,   1,   2,   2,   3,   3,   4,   5,   5,   6,   6]; // C=0, D=1, E=2, F=3, G=4, A=5, B=6
+            const ACCIDENTALS      = ['', '♭',  '',  '♭', '',  '',  '♯', '',  '♭', '',  '♭', ''];
+
+            // Concert Bb Major Solfege Mapping (Concert pitch class)
+            const CONCERT_SOLFEGE_MAP = {
+                10: 'DO',  // Concert Bb
+                0:  'RE',  // Concert C
+                2:  'MI',  // Concert D
+                3:  'FA',  // Concert Eb
+                5:  'SOL'  // Concert F
+            };
+
+            const INSTRUMENTS = {
+                trumpet:  { name: 'Trumpet',  shortKey: 'B♭ Trumpet', semitones: 2, clef: 'treble', defaultOctave: 3, ruleText: 'B♭ Transposing • Treble Clef • Written pitch is 1 whole step higher' },
+                horn:     { name: 'Horn',     shortKey: 'F Horn',     semitones: 7, clef: 'treble', defaultOctave: 3, ruleText: 'F Transposing • Treble Clef • Written pitch is a perfect 5th higher' },
+                trombone: { name: 'Trombone', shortKey: 'Concert C',  semitones: 0, clef: 'bass',   defaultOctave: 2, ruleText: 'Concert Pitch (C) • Bass Clef • Written pitch matches sounding pitch' },
+                baritone: { name: 'Baritone', shortKey: 'B.C. (Concert C)', semitones: 0, clef: 'bass', defaultOctave: 2, ruleText: 'Bass Clef (Concert C) • Written pitch matches sounding pitch' },
+                tuba:     { name: 'Tuba',     shortKey: 'Concert C',  semitones: 0, clef: 'bass',   defaultOctave: 1, ruleText: 'Concert Pitch (C) • Bass Clef • Written pitch matches sounding pitch' }
+            };
+
+            // =================================================================
+            // 3. APPLICATION STATE
+            // =================================================================
+            let currentMode = 'beginner';
+            let selectedInstrumentKey = null;
+            let baritoneClef = 'bc'; // 'bc' or 'tc'
+            let basePianoOctave = 3;
+
+            let audioCtx = null;
+            let analyser = null;
+            let micStream = null;
+            let sourceNode = null;
+            let isListening = false;
+            let audioRafId = null;
+
+            let smoothedFreq = null;
+            let currentCents = 0;
+            let hasActiveNote = false;
+            let recentMidiBuffer = [];
+            const MIDI_HOLD_SIZE = 4;
+            let silenceFrames = 0;
+            const MAX_SILENCE_FRAMES = 14;
+
+            // Strobe Tuner Animation State
+            let strobePhase = [0, 0, 0, 0];
+            let strobeRafId = null;
+            let lastStrobeTime = performance.now();
+
+            // =================================================================
+            // 4. DOM REFERENCES
+            // =================================================================
+            const modeSelectScreen = document.getElementById('mode-select-screen');
+            const modeCardButtons = document.querySelectorAll('.mode-card-btn');
+            const mainApp = document.getElementById('main-app');
+            const headerModePill = document.getElementById('header-mode-pill');
+            const btnChangeMode = document.getElementById('btn-change-mode');
+
+            const instrumentButtons = document.querySelectorAll('.instrument-btn');
+            const baritoneClefBar = document.getElementById('baritone-clef-bar');
+            const baritoneBtnSub = document.getElementById('baritone-btn-sub');
+            const btnBariBC = document.getElementById('btn-bari-bc');
+            const btnBariTC = document.getElementById('btn-bari-tc');
+
+            const actionBar = document.getElementById('action-bar');
+            const selectedInstrumentTitle = document.getElementById('selected-instrument-title');
+            const selectedInstrumentDesc = document.getElementById('selected-instrument-desc');
+            const btnToggleMic = document.getElementById('btn-toggle-mic');
+            const micBtnText = document.getElementById('mic-btn-text');
+
+            const errorBanner = document.getElementById('error-banner');
+            const errorMessage = document.getElementById('error-message');
+
+            const noteCard = document.getElementById('note-card');
+            const noteCardLabel = document.getElementById('note-card-label');
+            const noteDisplay = document.getElementById('note-display');
+            const concertRefDisplay = document.getElementById('concert-ref-display');
+            const freqDisplay = document.getElementById('freq-display');
+
+            const solfegeCard = document.getElementById('solfege-card');
+            const solfegeDisplay = document.getElementById('solfege-display');
+            const solfegeSub = document.getElementById('solfege-sub');
+
+            const staffCard = document.getElementById('staff-card');
+            const staffLabel = document.getElementById('staff-label');
+            const staffSvgWrap = document.getElementById('staff-svg-wrap');
+
+            const simpleTunerBadge = document.getElementById('simple-tuner-badge');
+            const simpleTunerNeedle = document.getElementById('simple-tuner-needle');
+            const simpleCentsReadout = document.getElementById('simple-cents-readout');
+
+            const strobeCanvas = document.getElementById('strobe-canvas');
+            const strobeCtx = strobeCanvas.getContext('2d');
+            const strobeStatusBadge = document.getElementById('strobe-status-badge');
+            const strobeCentsReadout = document.getElementById('strobe-cents-readout');
+            const strobeFreqReadout = document.getElementById('strobe-freq-readout');
+
+            const pianoKeyboard = document.getElementById('piano-keyboard');
+            const octaveRangeBadge = document.getElementById('octave-range-badge');
+
+            // =================================================================
+            // 5. INITIALIZATION & MODE SWITCHING
+            // =================================================================
+            function init() {
+                modeCardButtons.forEach(btn => {
+                    btn.addEventListener('click', () => enterMode(btn.dataset.mode));
+                });
+
+                btnChangeMode.addEventListener('click', () => {
+                    stopMicrophone();
+                    mainApp.classList.add('hidden');
+                    modeSelectScreen.classList.remove('hidden');
+                });
+
+                setupInstrumentSelection();
+                buildPianoKeyboard(basePianoOctave);
+                renderStaffSVG('treble', null);
+                btnToggleMic.addEventListener('click', toggleMicrophone);
+
+                window.addEventListener('resize', resizeStrobeCanvas);
+                resizeStrobeCanvas();
+                startStrobeLoop();
+            }
+
+            function enterMode(mode) {
+                currentMode = mode;
+                document.body.setAttribute('data-mode', mode);
+
+                headerModePill.className = 'header-mode-pill';
+                if (mode === 'beginner') {
+                    headerModePill.textContent = 'Beginner Mode';
+                    headerModePill.classList.add('tag-beginner');
+                } else if (mode === 'intermediate') {
+                    headerModePill.textContent = 'Intermediate Mode';
+                    headerModePill.classList.add('tag-intermediate');
+                } else {
+                    headerModePill.textContent = 'Advanced Mode';
+                    headerModePill.classList.add('tag-advanced');
+                }
+
+                modeSelectScreen.classList.add('hidden');
+                mainApp.classList.remove('hidden');
+                resizeStrobeCanvas();
+            }
+
+            // =================================================================
+            // 6. INSTRUMENT SELECTION
+            // =================================================================
+            function getActiveInstrument() {
+                if (!selectedInstrumentKey) return null;
+                if (selectedInstrumentKey === 'baritone') {
+                    if (baritoneClef === 'tc') {
+                        return {
+                            name: 'Baritone (Treble Clef)',
+                            shortKey: 'Baritone T.C. (B♭)',
+                            semitones: 14,
+                            clef: 'treble',
+                            defaultOctave: 3,
+                            ruleText: 'Treble Clef (B♭) • Written pitch is an octave + whole step higher'
+                        };
+                    }
+                    return {
+                        name: 'Baritone (Bass Clef)',
+                        shortKey: 'Baritone B.C. (Concert C)',
+                        semitones: 0,
+                        clef: 'bass',
+                        defaultOctave: 2,
+                        ruleText: 'Bass Clef (Concert C) • Written pitch matches sounding pitch'
+                    };
+                }
+                return INSTRUMENTS[selectedInstrumentKey];
+            }
+
+            function setupInstrumentSelection() {
+                instrumentButtons.forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        instrumentButtons.forEach(b => b.classList.remove('selected'));
+                        btn.classList.add('selected');
+                        selectedInstrumentKey = btn.dataset.instrument;
+                        onInstrumentChanged();
+                    });
+                });
+
+                [btnBariBC, btnBariTC].forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        btnBariBC.classList.remove('active');
+                        btnBariTC.classList.remove('active');
+                        btn.classList.add('active');
+                        baritoneClef = btn.dataset.clef;
+                        baritoneBtnSub.textContent = baritoneClef === 'tc' ? 'T.C. (B♭)' : 'B.C. (Concert C)';
+                        onInstrumentChanged();
+                    });
+                });
+            }
+
+            function onInstrumentChanged() {
+                const inst = getActiveInstrument();
+                if (!inst) return;
+
+                baritoneClefBar.classList.toggle('visible', selectedInstrumentKey === 'baritone');
+                actionBar.classList.add('visible');
+                selectedInstrumentTitle.textContent = `Selected: ${inst.name}`;
+                selectedInstrumentDesc.textContent = inst.ruleText;
+                noteCardLabel.textContent = `Written Note (${inst.shortKey})`;
+                staffLabel.textContent = `Note on the Staff (${inst.clef === 'treble' ? 'Treble Clef' : 'Bass Clef'})`;
+
+                buildPianoKeyboard(inst.defaultOctave);
+
+                if (isListening && smoothedFreq !== null) {
+                    updatePitchUI(smoothedFreq);
+                } else {
+                    renderStaffSVG(inst.clef, null);
+                    concertRefDisplay.textContent = isListening ? 'Play your instrument...' : 'Click Start to begin';
+                }
+            }
+
+            // =================================================================
+            // 7. WEB AUDIO MICROPHONE & NSDF PITCH DETECTION
+            // =================================================================
+            async function toggleMicrophone() {
+                if (isListening) stopMicrophone();
+                else await startMicrophone();
+            }
+
+            async function startMicrophone() {
+                errorBanner.classList.remove('visible');
+                if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                    showError('Your browser does not support microphone access. Try Chrome, Edge, Safari, or Firefox.');
+                    return;
+                }
+
+                try {
+                    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                    if (!audioCtx) audioCtx = new AudioContextClass();
+                    if (audioCtx.state === 'suspended') await audioCtx.resume();
+
+                    micStream = await navigator.mediaDevices.getUserMedia({
+                        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+                    });
+
+                    sourceNode = audioCtx.createMediaStreamSource(micStream);
+                    analyser = audioCtx.createAnalyser();
+                    analyser.fftSize = 4096;
+                    analyser.smoothingTimeConstant = 0.0;
+                    sourceNode.connect(analyser);
+
+                    isListening = true;
+                    smoothedFreq = null;
+                    recentMidiBuffer = [];
+                    silenceFrames = 0;
+
+                    btnToggleMic.classList.add('listening');
+                    btnToggleMic.setAttribute('aria-pressed', 'true');
+                    micBtnText.textContent = 'Stop';
+                    concertRefDisplay.textContent = 'Play your instrument...';
+
+                    processAudioLoop();
+                } catch (err) {
+                    let msg = '<strong>Microphone Error:</strong> Unable to access your microphone.';
+                    if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
+                        msg = '<strong>Permission Denied:</strong> Please allow microphone access in your browser address bar and click Start again.';
+                    } else if (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError') {
+                        msg = '<strong>No Microphone Found:</strong> Please connect a microphone and try again.';
+                    }
+                    showError(msg);
+                }
+            }
+
+            function stopMicrophone() {
+                isListening = false;
+                if (audioRafId) {
+                    cancelAnimationFrame(audioRafId);
+                    audioRafId = null;
+                }
+                if (micStream) {
+                    micStream.getTracks().forEach(t => t.stop());
+                    micStream = null;
+                }
+                if (sourceNode) {
+                    sourceNode.disconnect();
+                    sourceNode = null;
+                }
+
+                btnToggleMic.classList.remove('listening');
+                btnToggleMic.setAttribute('aria-pressed', 'false');
+                micBtnText.textContent = 'Start';
+                resetDisplay();
+            }
+
+            function showError(htmlMsg) {
+                errorMessage.innerHTML = htmlMsg;
+                errorBanner.classList.add('visible');
+            }
+
+            function processAudioLoop() {
+                if (!isListening || !analyser) return;
+
+                const buffer = new Float32Array(analyser.fftSize);
+                analyser.getFloatTimeDomainData(buffer);
+
+                const detection = detectPitchNSDF(buffer, audioCtx.sampleRate);
+
+                if (detection && detection.frequency > 0) {
+                    silenceFrames = 0;
+                    if (smoothedFreq === null) {
+                        smoothedFreq = detection.frequency;
+                    } else {
+                        const ratio = detection.frequency / smoothedFreq;
+                        if (ratio > 1.04 || ratio < 0.96) {
+                            smoothedFreq = detection.frequency;
+                        } else {
+                            smoothedFreq = smoothedFreq * 0.65 + detection.frequency * 0.35;
+                        }
+                    }
+                    hasActiveNote = true;
+                    updatePitchUI(smoothedFreq);
+                } else {
+                    silenceFrames++;
+                    if (silenceFrames >= MAX_SILENCE_FRAMES) {
+                        smoothedFreq = null;
+                        hasActiveNote = false;
+                        currentCents = 0;
+                        recentMidiBuffer = [];
+                        resetDisplay();
+                    }
+                }
+
+                audioRafId = requestAnimationFrame(processAudioLoop);
+            }
+
+            function detectPitchNSDF(buffer, sampleRate) {
+                const SIZE = buffer.length;
+                let sumSquares = 0;
+                for (let i = 0; i < SIZE; i++) sumSquares += buffer[i] * buffer[i];
+                if (Math.sqrt(sumSquares / SIZE) < 0.010) return null;
+
+                const minPeriod = Math.floor(sampleRate / 1500);
+                const maxPeriod = Math.min(Math.floor(sampleRate / 32), Math.floor(SIZE / 2));
+
+                const nsdf = new Float32Array(maxPeriod + 1);
+                for (let tau = minPeriod; tau <= maxPeriod; tau++) {
+                    let acf = 0, divisorM = 0;
+                    const limit = SIZE - tau;
+                    for (let i = 0; i < limit; i++) {
+                        const x1 = buffer[i], x2 = buffer[i + tau];
+                        acf += x1 * x2;
+                        divisorM += x1 * x1 + x2 * x2;
+                    }
+                    nsdf[tau] = divisorM > 0 ? (2 * acf) / divisorM : 0;
+                }
+
+                const keyMaxima = [];
+                let inPositive = false, maxTau = 0, maxVal = -1;
+                for (let tau = minPeriod; tau <= maxPeriod; tau++) {
+                    const val = nsdf[tau];
+                    if (val > 0) {
+                        if (!inPositive) { inPositive = true; maxTau = tau; maxVal = val; }
+                        else if (val > maxVal) { maxTau = tau; maxVal = val; }
+                    } else if (inPositive) {
+                        keyMaxima.push({ tau: maxTau, val: maxVal });
+                        inPositive = false;
+                        maxVal = -1;
+                    }
+                }
+                if (keyMaxima.length === 0) return null;
+
+                let highestVal = 0;
+                for (let i = 0; i < keyMaxima.length; i++) {
+                    if (keyMaxima[i].val > highestVal) highestVal = keyMaxima[i].val;
+                }
+                if (highestVal < 0.52) return null;
+
+                const threshold = 0.82 * highestVal;
+                let chosen = keyMaxima[0];
+                for (let i = 0; i < keyMaxima.length; i++) {
+                    if (keyMaxima[i].val >= threshold) { chosen = keyMaxima[i]; break; }
+                }
+
+                const t = chosen.tau;
+                let refinedPeriod = t;
+                if (t > minPeriod && t < maxPeriod) {
+                    const y1 = nsdf[t - 1], y2 = nsdf[t], y3 = nsdf[t + 1];
+                    const denom = 2 * (y1 - 2 * y2 + y3);
+                    if (denom !== 0) {
+                        const delta = (y1 - y3) / denom;
+                        if (Math.abs(delta) < 1) refinedPeriod = t + delta;
+                    }
+                }
+                return { frequency: sampleRate / refinedPeriod, clarity: chosen.val };
+            }
+
+            // =================================================================
+            // 8. PITCH CALCULATION & UI UPDATES
+            // =================================================================
+            function formatMidiNote(midiRounded) {
+                const pitchClass = ((midiRounded % 12) + 12) % 12;
+                const octave = Math.floor(midiRounded / 12) - 1;
+                return {
+                    midi: midiRounded,
+                    pitchClass,
+                    octave,
+                    noteName: BRASS_NOTE_NAMES[pitchClass],
+                    diatonicStep: octave * 7 + DIATONIC_INDEX[pitchClass],
+                    accidental: ACCIDENTALS[pitchClass],
+                    fullLabel: `${BRASS_NOTE_NAMES[pitchClass]}${octave}`
+                };
+            }
+
+            function getStabilizedConcertMidi(rawMidi) {
+                recentMidiBuffer.push(rawMidi);
+                if (recentMidiBuffer.length > MIDI_HOLD_SIZE) recentMidiBuffer.shift();
+                const counts = {};
+                let bestMidi = rawMidi, bestCount = 0;
+                for (let i = 0; i < recentMidiBuffer.length; i++) {
+                    const m = recentMidiBuffer[i];
+                    counts[m] = (counts[m] || 0) + 1;
+                    if (counts[m] >= bestCount) { bestCount = counts[m]; bestMidi = m; }
+                }
+                return bestMidi;
+            }
+
+            function updatePitchUI(freq) {
+                const inst = getActiveInstrument();
+                const offset = inst ? inst.semitones : 0;
+                const clef = inst ? inst.clef : 'treble';
+
+                const concertMidiFloat = 12 * Math.log2(freq / A4_FREQ) + 69;
+                const rawConcertMidi = Math.round(concertMidiFloat);
+                const concertMidi = getStabilizedConcertMidi(rawConcertMidi);
+
+                // Accurate cents deviation relative to nearest equal-temperament semitone
+                const cents = (concertMidiFloat - rawConcertMidi) * 100;
+                currentCents = Math.max(-50, Math.min(50, cents));
+
+                const concert = formatMidiNote(concertMidi);
+                const written = formatMidiNote(concertMidi + offset);
+                const solfege = CONCERT_SOLFEGE_MAP[concert.pitchClass] || null;
+
+                // Written Note Card
+                noteCard.classList.add('active-note');
+                noteDisplay.textContent = written.fullLabel;
+                noteDisplay.classList.remove('placeholder');
+                concertRefDisplay.textContent = offset !== 0 ? `Concert ${concert.fullLabel}` : `Concert Pitch (${concert.fullLabel})`;
+                freqDisplay.textContent = `${freq.toFixed(1)} Hz`;
+
+                // Solfege Card
+                if (solfege) {
+                    solfegeCard.classList.add('has-solfege');
+                    solfegeDisplay.textContent = solfege;
+                    solfegeDisplay.classList.remove('placeholder');
+                    solfegeSub.textContent = `Concert ${concert.noteName}`;
+                } else {
+                    solfegeCard.classList.remove('has-solfege');
+                    solfegeDisplay.textContent = '—';
+                    solfegeDisplay.classList.add('placeholder');
+                    solfegeSub.textContent = `Concert ${concert.noteName}`;
+                }
+
+                // Inline SVG Staff
+                staffCard.classList.add('active-note');
+                renderStaffSVG(clef, written);
+
+                // Simple Tuner (Intermediate)
+                const roundedCents = Math.round(currentCents);
+                const sign = roundedCents > 0 ? '+' : '';
+                simpleCentsReadout.textContent = `${sign}${roundedCents}¢`;
+                const pct = ((currentCents + 50) / 100) * 100;
+                simpleTunerNeedle.style.left = `${pct}%`;
+
+                if (Math.abs(currentCents) <= 5) {
+                    simpleTunerBadge.textContent = 'In Tune';
+                    simpleTunerBadge.className = 'tuner-status-badge in-tune';
+                    simpleTunerNeedle.className = 'tuner-needle in-tune';
+                } else if (currentCents < 0) {
+                    simpleTunerBadge.textContent = 'Flat (Raise Pitch)';
+                    simpleTunerBadge.className = 'tuner-status-badge flat';
+                    simpleTunerNeedle.className = 'tuner-needle off-tune';
+                } else {
+                    simpleTunerBadge.textContent = 'Sharp (Lower Pitch)';
+                    simpleTunerBadge.className = 'tuner-status-badge sharp';
+                    simpleTunerNeedle.className = 'tuner-needle off-tune';
+                }
+
+                // Strobe Readouts (Advanced)
+                strobeCentsReadout.textContent = `${currentCents > 0 ? '+' : ''}${currentCents.toFixed(1)}¢`;
+                strobeFreqReadout.textContent = `${freq.toFixed(1)} Hz`;
+                if (Math.abs(currentCents) <= 3) {
+                    strobeStatusBadge.textContent = 'LOCKED IN TUNE';
+                    strobeStatusBadge.className = 'tuner-status-badge in-tune';
+                } else if (currentCents < 0) {
+                    strobeStatusBadge.textContent = 'FLAT ◀';
+                    strobeStatusBadge.className = 'tuner-status-badge flat';
+                } else {
+                    strobeStatusBadge.textContent = '▶ SHARP';
+                    strobeStatusBadge.className = 'tuner-status-badge sharp';
+                }
+
+                // Reference Piano
+                syncPianoToDetectedNote(written.midi);
+            }
+
+            function resetDisplay() {
+                const inst = getActiveInstrument();
+                noteCard.classList.remove('active-note');
+                noteDisplay.textContent = '--';
+                noteDisplay.classList.add('placeholder');
+                concertRefDisplay.textContent = isListening ? 'Play your instrument...' : (inst ? 'Click Start to begin' : 'Select an instrument above');
+                freqDisplay.textContent = '0.0 Hz';
+
+                solfegeCard.classList.remove('has-solfege');
+                solfegeDisplay.textContent = '—';
+                solfegeDisplay.classList.add('placeholder');
+                solfegeSub.textContent = 'Concert B♭ Scale';
+
+                staffCard.classList.remove('active-note');
+                renderStaffSVG(inst ? inst.clef : 'treble', null);
+
+                simpleTunerBadge.textContent = 'Waiting...';
+                simpleTunerBadge.className = 'tuner-status-badge';
+                simpleTunerNeedle.style.left = '50%';
+                simpleTunerNeedle.className = 'tuner-needle';
+                simpleCentsReadout.textContent = '0¢';
+
+                strobeStatusBadge.textContent = isListening ? 'Listening...' : 'Standby';
+                strobeStatusBadge.className = 'tuner-status-badge';
+                strobeCentsReadout.textContent = '0.0¢';
+                strobeFreqReadout.textContent = '0.0 Hz';
+
+                clearPianoHighlights();
+            }
+
+            // =================================================================
+            // 9. INLINE SVG MUSICAL STAFF (TREBLE & BASS CLEF + LEDGER LINES)
+            // =================================================================
+            function renderStaffSVG(clef, noteObj) {
+                const stepPx = 6;       // 6px per diatonic step => 12px between staff lines
+                const lineTopY = 44;    // Y of top line (line 5)
+                const lineBottomY = 92; // Y of bottom line (line 1)
+
+                // Bottom line diatonic step:
+                // Treble Clef bottom line = E4 => 4*7 + 2 = 30
+                // Bass Clef bottom line   = G2 => 2*7 + 4 = 18
+                const bottomStep = clef === 'treble' ? 30 : 18;
+                const staffStepToY = (dStep) => lineBottomY - (dStep - bottomStep) * stepPx;
+
+                let linesHtml = '';
+                for (let i = 0; i < 5; i++) {
+                    const y = lineTopY + i * 12;
+                    linesHtml += `<line x1="18" y1="${y}" x2="262" y2="${y}" stroke="#334155" stroke-width="1.4" />`;
+                }
+
+                // Crisp Unicode/Vector Clef Glyph
+                const clefSvg = clef === 'treble'
+                    ? `<text x="24" y="88" font-size="66" fill="#0f172a" font-family="Georgia, 'Times New Roman', serif">&#119070;</text>`
+                    : `<text x="24" y="81" font-size="52" fill="#0f172a" font-family="Georgia, 'Times New Roman', serif">&#119074;</text>`;
+
+                let noteHtml = '';
+                if (noteObj) {
+                    const dStep = noteObj.diatonicStep;
+                    const noteY = staffStepToY(dStep);
+                    const noteX = 166;
+
+                    // Ledger lines below staff
+                    if (dStep <= bottomStep - 2) {
+                        for (let s = bottomStep - 2; s >= dStep; s -= 2) {
+                            const ly = staffStepToY(s);
+                            noteHtml += `<line x1="${noteX - 16}" y1="${ly}" x2="${noteX + 16}" y2="${ly}" stroke="#0f172a" stroke-width="1.8" />`;
+                        }
+                    }
+                    // Ledger lines above staff (top line is bottomStep + 8)
+                    if (dStep >= bottomStep + 10) {
+                        for (let s = bottomStep + 10; s <= dStep; s += 2) {
+                            const ly = staffStepToY(s);
+                            noteHtml += `<line x1="${noteX - 16}" y1="${ly}" x2="${noteX + 16}" y2="${ly}" stroke="#0f172a" stroke-width="1.8" />`;
+                        }
+                    }
+
+                    // Accidental (flat or sharp)
+                    if (noteObj.accidental) {
+                        noteHtml += `<text x="${noteX - 24}" y="${noteY + 8}" font-size="24" font-weight="700" fill="#1d4ed8" font-family="Georgia, serif">${noteObj.accidental}</text>`;
+                    }
+
+                    // Whole Notehead (classic hollow tilted ellipse)
+                    noteHtml += `<ellipse cx="${noteX}" cy="${noteY}" rx="9.5" ry="6.6" fill="#2563eb" stroke="#1e3a8a" stroke-width="1.6" transform="rotate(-12 ${noteX} ${noteY})" />`;
+                    noteHtml += `<ellipse cx="${noteX}" cy="${noteY}" rx="4.2" ry="2.6" fill="#f8fafc" transform="rotate(62 ${noteX} ${noteY})" />`;
+                }
+
+                staffSvgWrap.innerHTML = `<svg viewBox="0 0 280 136" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Musical staff showing ${noteObj ? noteObj.fullLabel : 'no note'}">${linesHtml}${clefSvg}${noteHtml}</svg>`;
+            }
+
+            // =================================================================
+            // 10. ADVANCED MODE: 4-BAND OVERTONE STROBE TUNER
+            // =================================================================
+            function resizeStrobeCanvas() {
+                if (!strobeCanvas.parentElement) return;
+                const rect = strobeCanvas.parentElement.getBoundingClientRect();
+                const dpr = window.devicePixelRatio || 1;
+                strobeCanvas.width = Math.max(1, rect.width * dpr);
+                strobeCanvas.height = Math.max(1, rect.height * dpr);
+                strobeCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            }
+
+            function startStrobeLoop() {
+                const bandConfigs = [
+                    { label: '1st • Fundamental', mult: 1 },
+                    { label: '2nd • Octave',      mult: 2 },
+                    { label: '3rd • Fifth',       mult: 3 },
+                    { label: '4th • 2nd Octave',  mult: 4 }
+                ];
+
+                function drawStrobe(now) {
+                    const dt = Math.min((now - lastStrobeTime) / 1000, 0.05);
+                    lastStrobeTime = now;
+
+                    if (currentMode === 'advanced' && strobeCanvas.parentElement) {
+                        const width = strobeCanvas.parentElement.clientWidth;
+                        const height = strobeCanvas.parentElement.clientHeight;
+                        if (width > 0 && height > 0) {
+                            strobeCtx.clearRect(0, 0, width, height);
+                            const bandH = height / 4;
+                            const inTune = hasActiveNote && Math.abs(currentCents) <= 3;
+
+                            for (let b = 0; b < 4; b++) {
+                                const cfg = bandConfigs[b];
+                                const yTop = b * bandH;
+                                const speed = hasActiveNote ? currentCents * 0.095 * cfg.mult : 0;
+                                strobePhase[b] = (strobePhase[b] + speed * dt * 60) % 1000;
+
+                                // Background tint per band
+                                strobeCtx.fillStyle = b % 2 === 0 ? '#090e1a' : '#0d1424';
+                                strobeCtx.fillRect(0, yTop, width, bandH);
+
+                                // Scrolling strobe segments
+                                const segWidth = Math.max(22, 46 - b * 5);
+                                const period = segWidth * 2;
+                                const offset = ((strobePhase[b] % period) + period) % period;
+
+                                if (!hasActiveNote) {
+                                    strobeCtx.fillStyle = 'rgba(100, 116, 139, 0.16)';
+                                } else if (inTune) {
+                                    strobeCtx.fillStyle = 'rgba(34, 197, 94, 0.85)';
+                                } else if (Math.abs(currentCents) <= 10) {
+                                    strobeCtx.fillStyle = 'rgba(245, 158, 11, 0.82)';
+                                } else {
+                                    strobeCtx.fillStyle = 'rgba(59, 130, 246, 0.85)';
+                                }
+
+                                for (let x = -period + offset; x < width + period; x += period) {
+                                    strobeCtx.fillRect(x, yTop + 3, segWidth, bandH - 6);
+                                }
+
+                                // Band divider
+                                strobeCtx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+                                strobeCtx.lineWidth = 1;
+                                strobeCtx.beginPath();
+                                strobeCtx.moveTo(0, yTop + bandH);
+                                strobeCtx.lineTo(width, yTop + bandH);
+                                strobeCtx.stroke();
+
+                                // Label overlay pill
+                                strobeCtx.fillStyle = 'rgba(6, 9, 17, 0.78)';
+                                strobeCtx.fillRect(8, yTop + 7, 132, 20);
+                                strobeCtx.fillStyle = inTune ? '#86efac' : '#e2e8f0';
+                                strobeCtx.font = 'bold 11px -apple-system, BlinkMacSystemFont, sans-serif';
+                                strobeCtx.fillText(cfg.label, 14, yTop + 21);
+                            }
+
+                            // Center lock indicator line
+                            strobeCtx.strokeStyle = inTune ? 'rgba(74, 222, 128, 0.9)' : 'rgba(255, 255, 255, 0.35)';
+                            strobeCtx.lineWidth = 2;
+                            strobeCtx.beginPath();
+                            strobeCtx.moveTo(width / 2, 0);
+                            strobeCtx.lineTo(width / 2, height);
+                            strobeCtx.stroke();
+                        }
+                    }
+
+                    strobeRafId = requestAnimationFrame(drawStrobe);
+                }
+
+                strobeRafId = requestAnimationFrame(drawStrobe);
+            }
+
+            // =================================================================
+            // 11. INTERACTIVE 2-OCTAVE REFERENCE KEYBOARD
+            // =================================================================
+            function buildPianoKeyboard(startOctave) {
+                basePianoOctave = startOctave;
+                pianoKeyboard.innerHTML = '';
+                const endOctave = startOctave + 1;
+                octaveRangeBadge.textContent = `Octaves C${startOctave} – B${endOctave}`;
+
+                const totalWhiteKeys = 14;
+                let whiteKeyIndex = 0;
+
+                for (let oct = startOctave; oct <= endOctave; oct++) {
+                    for (let step = 0; step < 12; step++) {
+                        const midi = (oct + 1) * 12 + step;
+                        const isBlack = [1, 3, 6, 8, 10].includes(step);
+                        const labelText = `${BRASS_NOTE_NAMES[step]}${oct}`;
+
+                        if (!isBlack) {
+                            const wk = document.createElement('div');
+                            wk.className = 'white-key';
+                            wk.dataset.midi = midi;
+                            wk.innerHTML = `<span class="key-label">${labelText}</span>`;
+                            attachPianoKeyEvents(wk, midi);
+                            pianoKeyboard.appendChild(wk);
+                            whiteKeyIndex++;
+                        } else {
+                            const bk = document.createElement('div');
+                            bk.className = 'black-key';
+                            bk.dataset.midi = midi;
+                            bk.style.left = `${(whiteKeyIndex / totalWhiteKeys) * 100}%`;
+                            bk.innerHTML = `<span class="key-label">${BRASS_NOTE_NAMES[step]}</span>`;
+                            attachPianoKeyEvents(bk, midi);
+                            pianoKeyboard.appendChild(bk);
+                        }
+                    }
+                }
+            }
+
+            function syncPianoToDetectedNote(writtenMidi) {
+                const minVisible = (basePianoOctave + 1) * 12;
+                const maxVisible = (basePianoOctave + 3) * 12 - 1;
+                if (writtenMidi < minVisible || writtenMidi > maxVisible) {
+                    const newBase = Math.max(1, Math.min(6, Math.floor(writtenMidi / 12) - 1));
+                    buildPianoKeyboard(newBase);
+                }
+                clearPianoHighlights();
+                const target = pianoKeyboard.querySelector(`[data-midi="${writtenMidi}"]`);
+                if (target) target.classList.add('detected');
+            }
+
+            function clearPianoHighlights() {
+                pianoKeyboard.querySelectorAll('.detected').forEach(k => k.classList.remove('detected'));
+            }
+
+            function attachPianoKeyEvents(keyEl, writtenMidi) {
+                const trigger = (e) => {
+                    e.preventDefault();
+                    const inst = getActiveInstrument();
+                    const soundingMidi = writtenMidi - (inst ? inst.semitones : 0);
+                    playReferenceTone(soundingMidi);
+                    keyEl.classList.add('manual-active');
+                    setTimeout(() => keyEl.classList.remove('manual-active'), 260);
+                };
+                keyEl.addEventListener('mousedown', trigger);
+                keyEl.addEventListener('touchstart', trigger, { passive: false });
+            }
+
+            function playReferenceTone(soundingMidi) {
+                try {
+                    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                    if (!audioCtx) audioCtx = new AudioContextClass();
+                    if (audioCtx.state === 'suspended') audioCtx.resume();
+
+                    const freq = A4_FREQ * Math.pow(2, (soundingMidi - 69) / 12);
+                    const now = audioCtx.currentTime;
+
+                    const osc1 = audioCtx.createOscillator();
+                    const osc2 = audioCtx.createOscillator();
+                    const osc2Gain = audioCtx.createGain();
+                    const gain = audioCtx.createGain();
+
+                    osc1.type = 'triangle';
+                    osc1.frequency.setValueAtTime(freq, now);
+                    osc2.type = 'sine';
+                    osc2.frequency.setValueAtTime(freq * 2, now);
+                    osc2Gain.gain.setValueAtTime(0.15, now);
+
+                    gain.gain.setValueAtTime(0.0001, now);
+                    gain.gain.exponentialRampToValueAtTime(0.22, now + 0.02);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.65);
+
+                    osc1.connect(gain);
+                    osc2.connect(osc2Gain);
+                    osc2Gain.connect(gain);
+                    gain.connect(audioCtx.destination);
+
+                    osc1.start(now);
+                    osc2.start(now);
+                    osc1.stop(now + 0.68);
+                    osc2.stop(now + 0.68);
+                } catch (e) {
+                    // Ignore synthesis errors
+                }
+            }
+
+            init();
+        })();
+    </script>
+</body>
+</html>
